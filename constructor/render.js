@@ -196,9 +196,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .m{max-width:86%;padding:10px 13px;border-radius:14px;font-size:14.5px;line-height:1.45;white-space:pre-line}
 .m.b{background:#fff;border:1px solid #e6e6e6;justify-self:start}
 .m.u{background:var(--ac);color:var(--aci);justify-self:end}
-.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-top:1px solid #eee}
+.chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:10px 14px;border-top:1px solid #eee;scrollbar-width:thin}
+.chips button{flex:none}
 .chips button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:9px 13px;font:600 13.5px var(--fx);cursor:pointer;min-height:40px;color:#1b1b1b}
 .bot-av{font-size:12px;color:#666;padding:0 14px 10px}
+.bot-in{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #eee;background:#fff;margin:0;border-radius:0;border-left:0;border-right:0;border-bottom:0}
+.bot-in input{flex:1;font:15px var(--fx);padding:10px 12px;border:1px solid #ddd;border-radius:999px;background:#fff;color:#1b1b1b}
+.bot-in button{border:0;background:var(--ac);color:var(--aci);border-radius:50%;width:42px;height:42px;cursor:pointer;font-size:16px}
+.m.esc{opacity:.6;font-style:italic}
+.chips button.slot{border-color:var(--ac);color:var(--ac)}
 @media(max-width:900px){
   .nav nav{display:none}
   .hero{grid-template-columns:minmax(0,1fr);min-height:0}
@@ -329,7 +335,8 @@ ${wa ? `<a class="wa" href="${esc(wa)}" rel="nofollow noopener" aria-label="Escr
   <div class="bot-h"><div><b>${esc(nombre)}</b><small>Asistente automático · demo</small></div><button id="botX" aria-label="Cerrar">×</button></div>
   <div class="msgs" id="msgs" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
-  <div class="bot-av">Estás hablando con un asistente automático, no con una persona.</div>
+  <form class="bot-in" id="botF"><input id="botI" autocomplete="off" maxlength="500" placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta"><button type="submit" aria-label="Enviar">➤</button></form>
+  <div class="bot-av">Asistente automático (IA) de demostración: las citas se guardan en un calendario de pruebas.</div>
 </div>
 <script type="application/json" id="chatData">${JSON.stringify(chatData).replace(/</g, '\\u003c')}</script>
 <script>
@@ -343,25 +350,56 @@ if (fila) { fila.classList.add('hoy'); $('#hoyT').textContent = 'Hoy'; $('#hoyD'
 // Formulario de demo: no envía nada
 const f = $('#fCita');
 if (f) f.addEventListener('submit', e => { e.preventDefault(); $('#fOk').hidden = false; });
-// Asistente con respuestas fijas (en la demo no se llama a ninguna IA)
-const msgs = $('#msgs'), chips = $('#chips'), bot = $('#bot'), botB = $('#botB');
-const add = (t, quien) => { const d = document.createElement('div'); d.className = 'm ' + quien; d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; };
-const base = [
+// Asistente: IA con reservas (chat de las demos en n8n). Si no hay conexión, respuestas fijas.
+const msgs = $('#msgs'), chips = $('#chips'), bot = $('#bot'), botB = $('#botB'), form = $('#botF'), inp = $('#botI');
+const add = (t, quien) => { const d = document.createElement('div'); d.className = 'm ' + quien; d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; };
+const fijas = [
   { p: 'Tratamientos', r: D.servicios.length ? 'Trabajamos, entre otros:\\n• ' + D.servicios.join('\\n• ') : 'Cuéntanos qué te interesa y te orientamos.' },
   { p: 'Horario', r: D.horario.length ? D.horario.join('\\n') : 'Llámanos y te lo confirmamos.' },
   { p: 'Dónde estáis', r: D.direccion ? D.direccion + '\\nEn la sección de contacto tienes el mapa y el botón «Cómo llegar».' : 'Tienes el mapa en la sección de contacto.' },
   { p: 'Pedir cita', r: 'Puedes pedir cita ' + [D.tel ? 'llamando al ' + D.tel : null, D.wa ? 'por WhatsApp' : null, 'con el formulario de esta página'].filter(Boolean).join(', ') + '.' },
-];
-const todas = base.concat(D.respuestas.filter(x => x.p && x.r));
+].concat(D.respuestas.filter(x => x.p && x.r));
+const slug = (location.pathname.split('/').filter(Boolean)[0] || '').replace(/[^a-z0-9-]/gi, '');
+const API = window.__KLASS_API || (/^https?:/.test(location.protocol) ? location.origin + '/api/chat' : null);
+const webId = window.__KLASS_WEB_ID || '';
+let conIA = !!API && !!(slug || webId);
+const hist = [];
+let ocupado = false;
+function chipsBase() {
+  chips.innerHTML = '';
+  const lista = conIA ? ['¿Qué tratamientos hacéis?', '¿Tenéis hueco esta semana?', '¿Dónde estáis?'] : fijas.map(x => x.p);
+  lista.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => enviar(t); chips.appendChild(b); });
+}
+function chipsHuecos(r) {
+  chips.innerHTML = '';
+  r.huecos.forEach(h => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.textContent = h; b.onclick = () => enviar('El ' + r.dia_texto + ' a las ' + h); chips.appendChild(b); });
+  const o = document.createElement('button'); o.type = 'button'; o.textContent = 'Otro día'; o.onclick = () => { chipsBase(); inp.focus(); }; chips.appendChild(o);
+}
+async function enviar(t) {
+  t = String(t || '').trim(); if (!t || ocupado) return;
+  add(t, 'u'); inp.value = '';
+  if (!conIA) { const f = fijas.find(x => x.p === t); setTimeout(() => add(f ? f.r : 'Para eso, mejor llámanos' + (D.tel ? ' al ' + D.tel : '') + '.', 'b'), 300); return; }
+  hist.push({ role: 'user', content: t });
+  ocupado = true; const esp = add('Escribiendo…', 'b esc');
+  try {
+    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ slug, web_id: webId, mensajes: hist.slice(-12) }) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const r = await res.json();
+    esp.remove(); add(r.respuesta || '…', 'b'); hist.push({ role: 'assistant', content: r.respuesta || '' });
+    if (r.huecos && r.huecos.length) chipsHuecos(r); else if (r.reservado) chipsBase();
+  } catch (e) {
+    esp.remove();
+    add('Ahora mismo no puedo responder' + (D.tel ? '. Llámanos al ' + D.tel : '') + '.', 'b');
+    conIA = false; chipsBase();
+  }
+  ocupado = false;
+}
+form.addEventListener('submit', e => { e.preventDefault(); enviar(inp.value); });
 let abierto = false;
 function abrir(v) {
   abierto = v; bot.hidden = !v; botB.setAttribute('aria-expanded', String(v));
-  if (v && !msgs.childElementCount) {
-    add(D.saludo, 'b');
-    chips.innerHTML = '';
-    todas.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.p; b.onclick = () => { add(x.p, 'u'); setTimeout(() => add(x.r, 'b'), 350); }; chips.appendChild(b); });
-  }
-  if (v) $('#botX').focus(); else botB.focus();
+  if (v && !msgs.childElementCount) { add(D.saludo, 'b'); chipsBase(); }
+  if (v) inp.focus(); else botB.focus();
 }
 botB.onclick = () => abrir(!abierto);
 $('#botX').onclick = () => abrir(false);

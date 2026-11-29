@@ -1,0 +1,384 @@
+{
+  "name": "Agencia OS · Chat de las demos",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-chat",
+        "authentication": "none",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "name": "POST demo-chat (pública)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ch-01"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Entrada pública del chat de las demos. El navegador envía texto plano (sin preflight CORS) con JSON dentro.\nconst raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nb = b || {};\nconst slug = String(b.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);\nconst webId = /^[0-9a-f-]{36}$/i.test(String(b.web_id || '')) ? b.web_id : '';\nif (!slug && !webId) throw new Error('Demo no indicada');\nconst mensajes = (Array.isArray(b.mensajes) ? b.mensajes : []).slice(-12)\n  .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())\n  .map(m => ({ role: m.role, content: m.content.trim().slice(0, 600) }));\nwhile (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();\nif (!mensajes.length || mensajes[mensajes.length - 1].role !== 'user') throw new Error('Falta el mensaje');\nreturn [{ json: { slug, web_id: webId, mensajes } }];\n"
+      },
+      "name": "Validar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "ch-02"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH w AS (\n  SELECT w.id, w.negocio_id, w.contenido FROM webs w\n  WHERE w.html IS NOT NULL\n    AND ((w.slug = NULLIF($1, '') AND w.estado = 'Publicada' AND w.fecha_expiracion > now()) OR w.id::text = NULLIF($2, ''))\n  ORDER BY w.version DESC LIMIT 1\n), u AS (\n  INSERT INTO chat_uso (web_id, fecha, mensajes) SELECT id, current_date, 1 FROM w\n  ON CONFLICT (web_id, fecha) DO UPDATE SET mensajes = chat_uso.mensajes + 1\n  RETURNING mensajes\n), a AS (\n  INSERT INTO uso_api (servicio, llamadas) SELECT 'anthropic', 1 FROM w\n  ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1\n)\nSELECT w.id AS web_id, w.negocio_id, w.contenido, n.nombre, n.horario, n.direccion, n.telefono, n.municipio,\n       (SELECT mensajes FROM u) AS mensajes_hoy\nFROM w JOIN negocios n ON n.id = w.negocio_id;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.slug, $json.web_id ] }}"
+        }
+      },
+      "name": "Datos de la demo",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        0
+      ],
+      "id": "ch-03",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepara la petición a Claude: recepcionista virtual de ESTE negocio (datos reales + textos de la demo).\n// Claude no reserva: devuelve una intención en JSON y n8n consulta y escribe en el calendario de demos.\nconst MODELO = 'claude-haiku-5-5';\nconst CALENDARIO = 'PEGA_AQUI_EL_ID_DEL_CALENDARIO';   // Google Calendar «Klass AI · Demos» → Configuración → Integrar el calendario → ID\nconst LIMITE_DIA = 150;          // mensajes por demo y día\nconst d = $input.first().json;\nconst v = $('Validar').first().json;\nif (!d.web_id) throw new Error('Demo no disponible');\nif (Number(d.mensajes_hoy) > LIMITE_DIA) throw new Error('Límite diario del asistente');\nconst arr = x => Array.isArray(x) ? x : (typeof x === 'string' ? (() => { try { return JSON.parse(x) } catch (e) { return [] } })() : []);\nconst c = d.contenido && typeof d.contenido === 'object' ? d.contenido : (() => { try { return JSON.parse(d.contenido || '{}') } catch (e) { return {} } })();\nconst horario = arr(d.horario);\nconst nombre = c.nombre_corto || d.nombre;\n// Próximos 14 días con su nombre, para que Claude convierta «el martes» en una fecha\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst hoy = new Date();\nconst pad = n => String(n).padStart(2, '0');\nconst fecha = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;\nconst calendario = Array.from({ length: 14 }, (_, i) => { const x = new Date(hoy); x.setDate(hoy.getDate() + i); return `${DIAS[x.getDay()]} ${fecha(x)}${i === 0 ? ' (hoy)' : i === 1 ? ' (mañana)' : ''}`; });\nconst sistema = `Eres el asistente virtual de «${nombre}» (${d.municipio || ''}) en una DEMO preparada por Klass AI. Hablas en español, tuteas, eres cálido y breve (2-4 frases), sin emojis.\n\nDATOS REALES DEL NEGOCIO:\n- Nombre: ${d.nombre}\n- Dirección: ${d.direccion || 'no disponible'}\n- Teléfono: ${d.telefono || 'no disponible'}\n- Horario: ${horario.length ? horario.join(' | ') : 'no disponible'}\n- Servicios${c.servicios_reales ? ' (de su web)' : ' (orientativos)'}: ${arr(c.servicios).map(s => s.nombre + (s.descripcion ? ' — ' + s.descripcion : '')).join(' / ') || 'no disponibles'}\n- Preguntas frecuentes: ${arr(c.faq).map(q => q.pregunta + ' → ' + q.respuesta).join(' / ') || '—'}\n- Propuesta: ${(c.estrategia && c.estrategia.propuesta_valor) || '—'}\n\nREGLAS:\n- No inventes precios, promociones, nombres de profesionales, resultados ni datos que no estén arriba: si no lo sabes, ofrece pedir cita o llamar.\n- Si preguntan algo médico o de salud concreto, no diagnostiques: di que se valora en consulta.\n- Para reservar necesitas DÍA, HORA y NOMBRE. Si falta algo, pídelo. Antes de reservar, ofrece huecos (accion \"ver_huecos\").\n- Nunca confirmes una reserva tú: el sistema la confirma. Si el usuario elige día y hora y ya sabes su nombre, usa accion \"reservar\".\n- Si te preguntan, eres un asistente automático y esto es una demostración: no se reserva una cita real.\n\nHOY Y PRÓXIMOS DÍAS: ${calendario.join(', ')}\n\nResponde SOLO con JSON válido:\n{\"respuesta\":\"texto para el usuario\",\"accion\":\"ninguna|ver_huecos|reservar\",\"dia\":\"YYYY-MM-DD o null\",\"hora\":\"HH:MM o null\",\"nombre\":\"nombre del cliente o null\"}`;\nreturn [{ json: {\n  web_id: d.web_id, negocio_id: d.negocio_id, calendario_id: CALENDARIO, nombre_negocio: nombre, horario, telefono: d.telefono || '',\n  body: { model: MODELO, max_tokens: 600, system: sistema, messages: v.mensajes },\n} }];\n"
+      },
+      "name": "Preparar chat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "ch-04"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "Claude (chat)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "ch-05",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lee la respuesta de Claude y calcula el rango del día a consultar en el calendario.\nconst p = $('Preparar chat').first().json;\nconst r = $input.first().json;\nif (r.error) throw new Error('Claude: ' + (r.error.message || JSON.stringify(r.error)));\nconst text = ((r.content || []).find(c => c.type === 'text') || {}).text || '';\nlet j = {};\ntry { j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (e) { j = { respuesta: text.trim() || 'Perdona, no te he entendido. ¿Me lo repites?', accion: 'ninguna' }; }\nconst pad = n => String(n).padStart(2, '0');\nconst hoy = new Date();\nconst hoyTxt = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;\nlet dia = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(j.dia || '')) ? j.dia : hoyTxt;\nif (dia < hoyTxt) dia = hoyTxt;\nconst [y, m, d] = dia.split('-').map(Number);\nconst ini = new Date(y, m - 1, d, 0, 0, 0), fin = new Date(y, m - 1, d, 23, 59, 59);\nreturn [{ json: {\n  ...p, body: undefined,\n  respuesta: String(j.respuesta || '').slice(0, 1200),\n  accion: ['ver_huecos', 'reservar'].includes(j.accion) ? j.accion : 'ninguna',\n  dia, hora: /^\\d{1,2}:\\d{2}$/.test(String(j.hora || '')) ? j.hora.padStart(5, '0') : null,\n  nombre_cliente: j.nombre && j.nombre !== 'null' ? String(j.nombre).slice(0, 60) : null,\n  timeMin: ini.toISOString(), timeMax: fin.toISOString(),\n} }];\n"
+      },
+      "name": "Interpretar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "ch-06"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario_id) }}/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {
+          "timeout": 15000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeMin",
+              "value": "={{ $json.timeMin }}"
+            },
+            {
+              "name": "timeMax",
+              "value": "={{ $json.timeMax }}"
+            },
+            {
+              "name": "singleEvents",
+              "value": "true"
+            },
+            {
+              "name": "maxResults",
+              "value": "100"
+            },
+            {
+              "name": "privateExtendedProperty",
+              "value": "={{ \"demo_negocio=\" + $json.negocio_id }}"
+            }
+          ]
+        }
+      },
+      "name": "Citas del día",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "id": "ch-07",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar (demos)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Huecos libres de 30 min ese día: horario real del negocio menos las citas de demo ya reservadas.\nconst CALENDARIO = $('Preparar chat').first().json.calendario_id;\nconst i = $('Interpretar').first().json;\nconst ev = ($input.first().json.items || []).filter(e => e.status !== 'cancelled');\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst [y, m, d] = i.dia.split('-').map(Number);\nconst base = new Date(y, m - 1, d);\nconst nombreDia = DIAS[base.getDay()];\nconst linea = (i.horario || []).find(h => String(h).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').startsWith(nombreDia.normalize('NFD').replace(/[̀-ͯ]/g, ''))) || '';\nconst rangos = [...String(linea).matchAll(/(\\d{1,2})[:.](\\d{2})\\s*[–—-]\\s*(\\d{1,2})[:.](\\d{2})/g)]\n  .map(r => [Number(r[1]) * 60 + Number(r[2]), Number(r[3]) * 60 + Number(r[4])]);\nconst ocupado = ev.map(e => [new Date(e.start.dateTime || e.start.date), new Date(e.end.dateTime || e.end.date)]);\nconst ahora = new Date();\nconst pad = n => String(n).padStart(2, '0');\nconst huecos = [];\nfor (const [a, b] of rangos) for (let t = a; t + 30 <= b; t += 30) {\n  const ini = new Date(y, m - 1, d, Math.floor(t / 60), t % 60), fin = new Date(ini.getTime() + 30 * 60000);\n  if (ini <= new Date(ahora.getTime() + 60 * 60000)) continue;           // al menos 1 h de margen\n  if (ocupado.some(([s, e]) => s < fin && e > ini)) continue;\n  huecos.push(`${pad(ini.getHours())}:${pad(ini.getMinutes())}`);\n}\nconst pedida = i.hora;\nconst libre = !!pedida && huecos.includes(pedida);\nconst reservar = i.accion === 'reservar' && libre && !!i.nombre_cliente;\nlet inicio = '', finR = '';\nif (reservar) { const [h, mi] = pedida.split(':').map(Number); const s = new Date(y, m - 1, d, h, mi); inicio = s.toISOString(); finR = new Date(s.getTime() + 30 * 60000).toISOString(); }\nreturn [{ json: { ...i, nombre_dia: nombreDia, cerrado: !rangos.length, huecos, libre, reservar_inicio: inicio, reservar_fin: finR, calendario_id: CALENDARIO } }];\n"
+      },
+      "name": "Calcular huecos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "id": "ch-08"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "b1f0c6a2-3d4e-4f5a-8b9c-0d1e2f3a4b5c",
+              "leftValue": "={{ $json.reservar_inicio }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Reservar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "id": "ch-09"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/{{ encodeURIComponent($json.calendario_id) }}/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  summary: '[Demo] ' + $json.nombre_negocio + ' · ' + $json.nombre_cliente,\n  description: 'Reserva de prueba hecha desde la demo de Klass AI (chat). No es una cita real.',\n  start: { dateTime: $json.reservar_inicio, timeZone: 'Europe/Madrid' },\n  end: { dateTime: $json.reservar_fin, timeZone: 'Europe/Madrid' },\n  extendedProperties: { private: { demo_negocio: $json.negocio_id, demo_web: $json.web_id } }\n}) }}"
+      },
+      "name": "Crear cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -120
+      ],
+      "id": "ch-10",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "",
+          "name": "Google Calendar (demos)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Respuesta final al navegador. Si se ha creado la cita, la confirma el sistema (no Claude).\nconst h = $('Calcular huecos').first().json;\nconst creado = $input.first().json && $input.first().json.id && h.reservar_inicio ? $input.first().json : null;\nconst [y, m, d] = h.dia.split('-').map(Number);\nconst fechaTxt = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });\nlet respuesta = h.respuesta || '';\nlet huecos = [];\nif (creado) {\n  respuesta = `Listo, ${h.nombre_cliente}: te he reservado el ${fechaTxt} a las ${h.hora} en ${h.nombre_negocio}. (Es una demo: la cita se guarda en el calendario de pruebas, no es una cita real.)`;\n} else if (h.accion === 'reservar' && h.hora && !h.libre) {\n  respuesta = `Esa hora (${h.hora}) no está libre el ${fechaTxt}.` + (h.huecos.length ? ' Te propongo estas:' : ' Ese día no quedan huecos; ¿probamos otro día?');\n  huecos = h.huecos.slice(0, 8);\n} else if (h.accion === 'ver_huecos' || h.accion === 'reservar') {\n  if (h.cerrado) respuesta = `El ${fechaTxt} está cerrado. ¿Te viene bien otro día?`;\n  else if (!h.huecos.length) respuesta = `El ${fechaTxt} ya no quedan huecos. ¿Probamos otro día?`;\n  else { huecos = h.huecos.slice(0, 8); if (!/hueco|hora|disponib/i.test(respuesta)) respuesta += ` Estos son los huecos libres del ${fechaTxt}:`; }\n}\nreturn [{ json: { respuesta, huecos, dia: h.dia, dia_texto: fechaTxt, reservado: !!creado } }];\n"
+      },
+      "name": "Responder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "id": "ch-11"
+    }
+  ],
+  "connections": {
+    "POST demo-chat (pública)": {
+      "main": [
+        [
+          {
+            "node": "Validar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar": {
+      "main": [
+        [
+          {
+            "node": "Datos de la demo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de la demo": {
+      "main": [
+        [
+          {
+            "node": "Preparar chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar chat": {
+      "main": [
+        [
+          {
+            "node": "Claude (chat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude (chat)": {
+      "main": [
+        [
+          {
+            "node": "Interpretar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interpretar": {
+      "main": [
+        [
+          {
+            "node": "Citas del día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Citas del día": {
+      "main": [
+        [
+          {
+            "node": "Calcular huecos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular huecos": {
+      "main": [
+        [
+          {
+            "node": "¿Reservar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reservar?": {
+      "main": [
+        [
+          {
+            "node": "Crear cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear cita": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

@@ -14,9 +14,10 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 |---|---|---|
 | `crm/` | Página del CRM (un único HTML, sin dependencias) | **Automático**: el servidor la descarga cada 2 min (ver `server/AUTODEPLOY.md`) |
 | `n8n/` | Workflows: `captacion-negocios.json`, `api-crm.json`, `constructor-web.json` | **Manual**: importar en n8n y asignar credenciales |
+| `n8n/chat-demo.json` | Chat con IA y reservas de las demos (`demos.klass-ai.tech/api/chat`) | **Manual**: ver `server/CHAT-DEMO.md` |
 | `constructor/` | Plantilla de webs demo (`render.js`), fotos y script que genera `n8n/constructor-web.json` | Se incluye dentro del workflow al generarlo |
 | `server/` | `install.sh`, `docker-compose.yml`, esquema de BD, monitor, guía | Solo para instalar un servidor nuevo |
-| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; pendiente: 003, ver `server/CONSTRUCTOR-WEB.md`) |
+| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; 003; pendiente: 004, ver `server/CHAT-DEMO.md`) |
 
 ## Servidor actual
 
