@@ -81,7 +81,7 @@ ul{margin:0;padding-left:18px}
 details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}details.obj summary{cursor:pointer;font-weight:600}
 .runb[hidden]{display:none}
 .runb{background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.runb .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);animation:pl 1s infinite alternate}@keyframes pl{to{opacity:.25}}@media(prefers-reduced-motion:reduce){.runb .dot{animation:none}}
-.big{font:800 64px/.9 "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.big{font:800 64px/.9 "Sofia Sans Condensed",sans-serif;color:var(--acc);flex:none}
 @media(max-width:820px){.row{grid-template-columns:34px minmax(0,1fr) 110px}.row .hide-s{display:none}}
 </style>
 </head>
@@ -120,7 +120,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29c · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29d · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -322,7 +322,15 @@ const DEMOS = /^app\./.test(location.hostname) ? location.protocol + '//' + loca
 const ESTADO_WEB = {'Lista para revisión': '#9a6200', 'Publicada': '#1d7a42', 'Archivada': '#777', 'Error': '#c4300a'};
 async function loadWeb(l){
   try { const w = await api('/web?lead_id=' + encodeURIComponent(l.id)); if (openId !== l.id) return; l._web = w && w.id ? w : null; }
-  catch (e) { if (openId === l.id) $('#wBox').innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  catch (e) {
+    if (openId !== l.id) return;
+    const sinInstalar = /La API no responde/.test(e.message);
+    $('#wBox').innerHTML = sinInstalar
+      ? '<span class="err">El constructor aún no está activo en n8n.</span> Importa y activa el workflow «Agencia OS · Constructor web» (guía: server/CONSTRUCTOR-WEB.md).'
+      : `<span class="err">${esc(e.message)}</span>`;
+    $('#wGo').disabled = sinInstalar;
+    return;
+  }
   renderWeb(l);
 }
 function renderWeb(l){
