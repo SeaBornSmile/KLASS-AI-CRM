@@ -28,7 +28,7 @@ if (!error) {
       negocio: { nombre: l.nombre, municipio: l.municipio, direccion: l.direccion, telefono: l.telefono, web: l.web, google_maps_url: l.google_maps_url,
                  rating: l.rating, num_resenas: l.num_resenas, lat: l.lat, lng: l.lng, horario: l.horario },
       auditoria: { whatsapp: l.whatsapp, reserva_online: l.reserva_online, chat_widget: l.chat_widget, formulario: l.formulario },
-      contenido, fotos,
+      contenido, fotos, colorMarca: prep.color_marca,
     });
   } catch (e) { error = 'Plantilla: ' + e.message; }
 }
