@@ -26,9 +26,12 @@ Reglas fijas de la plantilla (no dependen de Claude):
 - `ejemplos/dra-matute.json` — datos de prueba.
 - `generar-ejemplo.js` — `node constructor/generar-ejemplo.js constructor/ejemplos/dra-matute.json crm/demos/dra-matute.html`
 
+## En n8n
+
+`python3 constructor/build-workflow.py` genera `n8n/constructor-web.json` con `render.js` y `fotos.json` dentro.
+Instalación: `server/CONSTRUCTOR-WEB.md`.
+
 ## Pendiente
 
-1. Workflow n8n `POST /api/web`: lee el lead, pide el JSON a Claude, valida, renderiza y guarda en la tabla `webs`.
-2. Botón «Crear web» y vista previa en la ficha del CRM.
-3. Publicación en `demos.klass-ai.tech/<slug>` con caducidad de 30 días.
-4. Fotos de más sectores (peluquería, barbería, uñas, fisio, masajes, academias).
+1. Chatbot con IA y reservas en un calendario de demostración.
+2. Fotos de más sectores (peluquería, barbería, uñas, fisio, masajes, academias). Sin fotos del sector, la demo sale sin imágenes.

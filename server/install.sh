@@ -116,6 +116,15 @@ services:
       - traefik.http.routers.api.middlewares=crm-auth,api-rewrite
       - traefik.http.middlewares.api-rewrite.replacepathregex.regex=^/api/(.*)
       - traefik.http.middlewares.api-rewrite.replacepathregex.replacement=/webhook/$$1
+      # Webs demo públicas: https://DEMOS/<slug> -> webhook público del workflow «Constructor web».
+      # Solo deja pasar /<slug> (letras, números y guiones): el resto de n8n NO es accesible desde este dominio.
+      - traefik.http.routers.demos.rule=Host(`${DEMOS_DOMAIN}`) && PathRegexp(`^/[a-z0-9-]+/?$$`)
+      - traefik.http.routers.demos.entrypoints=websecure
+      - traefik.http.routers.demos.tls.certresolver=le
+      - traefik.http.routers.demos.service=n8n
+      - traefik.http.routers.demos.middlewares=demos-rewrite
+      - traefik.http.middlewares.demos-rewrite.replacepathregex.regex=^/([a-z0-9-]+)/?$$
+      - traefik.http.middlewares.demos-rewrite.replacepathregex.replacement=/webhook/${DEMOS_WEBHOOK_ID}/demo/$$1
 
   crm:
     image: nginx:alpine
@@ -740,6 +749,8 @@ if [ ! -f .env ]; then
 # Agencia OS — NO compartas este fichero
 APP_DOMAIN=app.${DOMAIN}
 N8N_DOMAIN=n8n.${DOMAIN}
+DEMOS_DOMAIN=demos.${DOMAIN}
+DEMOS_WEBHOOK_ID=5f0c2c1e-7d3a-4b8e-9a61-2d4c8b7e1a90
 ACME_EMAIL=${ACME_EMAIL}
 N8N_VERSION=latest
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
@@ -768,7 +779,7 @@ fi
 
 echo "== 5/6 Comprobando DNS =="
 IP=$(curl -fs4 https://api.ipify.org || hostname -I | awk '{print $1}')
-for h in "$APP_DOMAIN" "$N8N_DOMAIN"; do
+for h in "$APP_DOMAIN" "$N8N_DOMAIN" "$DEMOS_DOMAIN"; do
   r=$(dig +short A "$h" | tail -1)
   if [ "$r" = "$IP" ]; then echo "  OK  $h -> $IP"
   else echo "  !!  $h apunta a '${r:-nada}' y debería apuntar a $IP"; DNS_MAL=1; fi
