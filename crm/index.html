@@ -67,6 +67,12 @@ ul{margin:0;padding-left:18px}
 .mbox{background:var(--bg);border-radius:14px;padding:20px;width:min(480px,100%);display:grid;gap:12px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:90vw}
 .toast[hidden]{display:none}
+.opo{display:grid;gap:10px}
+.opo-t{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.opo-t strong{font-size:17px}
+.opo-r{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:4px 12px;align-items:center}
+.opo-r .bar{height:8px}.opo-r .n{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.opo-r .why{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:-2px}
+@media(max-width:520px){.opo-r{grid-template-columns:minmax(0,1fr) 60px 40px}}
 .wst{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .wurl{font-weight:600;word-break:break-all}
 .pv{background:var(--bg);border-radius:14px;width:min(1280px,100%);height:min(92vh,1000px);display:flex;flex-direction:column;overflow:hidden}
@@ -120,7 +126,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29d · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29e · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -176,6 +182,27 @@ function kpis(){
   $('#kpis').innerHTML = k.map(([l, v]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join('');
 }
 const pill = e => `<span class="pill" style="background:${COL[e] || '#888'}">${esc(e)}</span>`;
+// Nota de oportunidad explicada en lenguaje claro (la fórmula está en el workflow de captación)
+function notaHtml(l, p){
+  const total = l.oportunidad;
+  if (total == null) return '<div class="sec"><h3>Oportunidad</h3><div class="sub">Sin nota todavía.</div></div>';
+  const nivel = total >= 75 ? 'Muy buena' : total >= 55 ? 'Buena' : total >= 35 ? 'Media' : 'Baja';
+  const limpio = t => String(t).replace(/\s*\+\d+\s*$/, '').replace(/^sin /, 'sin ').trim();
+  const grupos = {hueco: [], capacidad: [], facilidad: []};
+  for (const d of arr(p.detalle)) {
+    const t = String(d);
+    if (/^(sin |no adaptada|la web no carga)/i.test(t)) grupos.hueco.push(limpio(t));
+    else if (/independiente|cadena|tel[eé]fono|email/i.test(t)) grupos.facilidad.push(limpio(t));
+    else grupos.capacidad.push(limpio(t).replace(/^valoración /, 'valoración ').replace(/^(\d+) reseñas$/, '$1 reseñas en Google'));
+  }
+  const fila = (titulo, v, max, items) => `<div class="opo-r"><span>${titulo}</span><span class="bar"><i style="width:${Math.round(100 * (Number(v) || 0) / max)}%"></i></span><span class="n">${v ?? '–'}/${max}</span>${items.length ? `<span class="why">${esc(items.join(' · '))}</span>` : ''}</div>`;
+  return `<div class="sec opo">
+    <div class="opo-t"><h3>Oportunidad</h3><strong>${esc(total)} de 100</strong><span class="sub">· ${nivel}</span></div>
+    ${fila('Lo que le falta y le podemos ofrecer', p.hueco, 50, grupos.hueco)}
+    ${fila('Señales de que tiene clientes', p.capacidad, 30, grupos.capacidad)}
+    ${fila('Facilidad para hablar con quien decide', p.facilidad, 20, grupos.facilidad)}
+  </div>`;
+}
 function badges(l){
   const b = [];
   if (!l.web) b.push('<span class="bd no">Sin web</span>');
@@ -220,7 +247,7 @@ async function openLead(id){
      ${web ? `<a class="btn sm" href="${esc(web)}" target="_blank" rel="noopener">Web</a>` : ''}
      ${maps ? `<a class="btn sm" href="${esc(maps)}" target="_blank" rel="noopener">Google Maps</a>` : ''}
    </div>
-   <div class="sec"><div style="display:flex;gap:16px;align-items:center"><div class="big">${l.oportunidad ?? '–'}</div><div class="sub">Hueco ${p.hueco ?? '–'}/50 · Capacidad ${p.capacidad ?? '–'}/30 · Facilidad ${p.facilidad ?? '–'}/20<br>${arr(p.detalle).map(esc).join(' · ')}</div></div>${badges(l)}</div>
+   ${notaHtml(l, p)}
    <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Web demo</h3><button class="sm pri" id="wGo">Crear web</button></div>
     <div id="wBox" class="sub">Cargando…</div></div>
    <div class="sec"><h3>Qué venderle</h3><div><strong>${esc(l.que_vender || '—')}</strong></div><div>${eur(l.valor_setup)} de alta + ${eur(l.valor_mensual)}/mes</div><div class="sub">${esc(l.gancho || '')}</div></div>
