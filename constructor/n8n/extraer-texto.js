@@ -19,6 +19,12 @@ function juntarHtml(o, clave = '', out = []) {
 const cuerpo = htmlDe;
 const portada = cuerpo($('Descargar web').first().json);
 const subs = $('Elegir subpáginas').all().some(i => i.json.extra) ? $input.all().map(i => cuerpo(i.json)) : [];
+// Entidades HTML habituales en webs en español (tildes, eñes, comillas…)
+const ENT = { nbsp: ' ', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+  ntilde: 'ñ', Ntilde: 'Ñ', uuml: 'ü', Uuml: 'Ü', agrave: 'à', egrave: 'è', ograve: 'ò', ccedil: 'ç', Ccedil: 'Ç',
+  iexcl: '¡', iquest: '¿', ordm: 'º', ordf: 'ª', deg: '°', euro: '€', middot: '·', laquo: '«', raquo: '»', hellip: '…',
+  ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', bull: '•', copy: '©', reg: '®', trade: '™' };
 function texto(html) {
   if (!html) return '';
   const t = html
@@ -27,8 +33,9 @@ function texto(html) {
     .replace(/<(h[1-4])\b[^>]*>/gi, '\n## ').replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<\/(p|div|section|article|h[1-6]|li|tr|br)>|<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&[a-z]+;|&#\d+;/gi, ' ');
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch (e) { return ' '; } })
+    .replace(/&#(\d+);/g, (m, d) => { try { return String.fromCodePoint(Number(d)); } catch (e) { return ' '; } })
+    .replace(/&([a-z]+);/gi, (m, n) => ENT[n] ?? ENT[n.toLowerCase()] ?? ' ');
   return t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 2 && l.length < 300)
     .filter((l, i, a) => a.indexOf(l) === i).join('\n');
 }
