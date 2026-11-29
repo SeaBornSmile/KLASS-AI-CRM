@@ -1,690 +1,694 @@
 {
- "name": "Agencia OS · Captación de negocios v2",
- "nodes": [
-  {
-   "parameters": {
-    "httpMethod": "POST",
-    "path": "captar",
-    "authentication": "basicAuth",
-    "responseMode": "onReceived",
-    "options": {}
-   },
-   "id": "6a8ee568-3563-4123-bca6-1e1f8b499903",
-   "name": "Webhook (CRM)",
-   "type": "n8n-nodes-base.webhook",
-   "typeVersion": 2,
-   "position": [
-    0,
-    0
-   ],
-   "webhookId": "7e1664a2-5a72-445c-9be5-24861f4b959c",
-   "credentials": {
-    "httpBasicAuth": {
-     "id": "",
-     "name": "CRM (Basic Auth)"
-    }
-   }
-  },
-  {
-   "parameters": {},
-   "id": "049147b5-8542-4a5d-b92f-3902ea87600f",
-   "name": "Probar a mano",
-   "type": "n8n-nodes-base.manualTrigger",
-   "typeVersion": 1,
-   "position": [
-    0,
-    220
-   ]
-  },
-  {
-   "parameters": {
-    "assignments": {
-     "assignments": [
-      {
-       "id": "0203d7dd-fbf5-4a72-b3e9-7348ea5fac48",
-       "name": "sector",
-       "value": "clínica estética",
-       "type": "string"
+  "name": "Agencia OS · Captación de negocios v2",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "captar",
+        "authentication": "basicAuth",
+        "responseMode": "onReceived",
+        "options": {}
       },
-      {
-       "id": "b62672a4-cf5b-4571-a15f-78a2b08f01f3",
-       "name": "zona",
-       "value": "Getxo",
-       "type": "string"
+      "id": "6a8ee568-3563-4123-bca6-1e1f8b499903",
+      "name": "Webhook (CRM)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7e1664a2-5a72-445c-9be5-24861f4b959c",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "CRM (Basic Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "049147b5-8542-4a5d-b92f-3902ea87600f",
+      "name": "Probar a mano",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0203d7dd-fbf5-4a72-b3e9-7348ea5fac48",
+              "name": "sector",
+              "value": "clínica estética",
+              "type": "string"
+            },
+            {
+              "id": "b62672a4-cf5b-4571-a15f-78a2b08f01f3",
+              "name": "zona",
+              "value": "Getxo",
+              "type": "string"
+            },
+            {
+              "id": "2a3619f4-5928-4f6d-8d76-de38022c2270",
+              "name": "max",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "498fba32-d9c3-400c-91ce-3b1291580e58",
+              "name": "proyecto",
+              "value": "Klass AI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
       },
-      {
-       "id": "2a3619f4-5928-4f6d-8d76-de38022c2270",
-       "name": "max",
-       "value": 5,
-       "type": "number"
+      "id": "6ef3cf57-e94f-4baa-91fa-32f0bbc8a6b3",
+      "name": "Datos de prueba",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta los datos de la petición (webhook del CRM) o de la prueba manual\nconst src = $input.first().json;\nconst d = src.body && typeof src.body === 'object' ? src.body : src;\nconst sector = String(d.sector || '').trim();\nconst zona = String(d.zona || '').trim();\nif (!sector || !zona) throw new Error('Faltan \"sector\" y \"zona\" (ej.: sector \"clínica estética\", zona \"Getxo\")');\nconst max = Math.min(Math.max(parseInt(d.max || 20, 10) || 20, 1), 20);\nreturn [{ json: {\n  proyecto: String(d.proyecto || 'Klass AI').trim(),\n  sector, zona, max,\n  consulta: `${sector} en ${zona}`,\n} }];\n"
       },
-      {
-       "id": "498fba32-d9c3-400c-91ce-3b1291580e58",
-       "name": "proyecto",
-       "value": "Klass AI",
-       "type": "string"
-      }
-     ]
+      "id": "6943fed7-acf5-4fa7-a740-518962e966ba",
+      "name": "Normalizar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ]
     },
-    "options": {}
-   },
-   "id": "6ef3cf57-e94f-4baa-91fa-32f0bbc8a6b3",
-   "name": "Datos de prueba",
-   "type": "n8n-nodes-base.set",
-   "typeVersion": 3.4,
-   "position": [
-    220,
-    220
-   ]
-  },
-  {
-   "parameters": {
-    "jsCode": "// Junta los datos de la petición (webhook del CRM) o de la prueba manual\nconst src = $input.first().json;\nconst d = src.body && typeof src.body === 'object' ? src.body : src;\nconst sector = String(d.sector || '').trim();\nconst zona = String(d.zona || '').trim();\nif (!sector || !zona) throw new Error('Faltan \"sector\" y \"zona\" (ej.: sector \"clínica estética\", zona \"Getxo\")');\nconst max = Math.min(Math.max(parseInt(d.max || 20, 10) || 20, 1), 20);\nreturn [{ json: {\n  proyecto: String(d.proyecto || 'Klass AI').trim(),\n  sector, zona, max,\n  consulta: `${sector} en ${zona}`,\n} }];\n"
-   },
-   "id": "6943fed7-acf5-4fa7-a740-518962e966ba",
-   "name": "Normalizar entrada",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    440,
-    100
-   ]
-  },
-  {
-   "parameters": {
-    "operation": "executeQuery",
-    "query": "WITH ins AS (\n  INSERT INTO proyectos (nombre, sector, zona)\n  SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM proyectos WHERE nombre = $1)\n  RETURNING id\n)\nSELECT id FROM ins UNION ALL SELECT id FROM proyectos WHERE nombre = $1 LIMIT 1;\n",
-    "options": {
-     "queryReplacement": "={{ [ $json.proyecto, $json.sector, $json.zona ] }}"
-    }
-   },
-   "id": "656a7ed7-67ea-41a0-8ad2-b01d19c3a855",
-   "name": "Asegurar proyecto",
-   "type": "n8n-nodes-base.postgres",
-   "typeVersion": 2.5,
-   "position": [
-    660,
-    100
-   ],
-   "credentials": {
-    "postgres": {
-     "id": "",
-     "name": "Agencia DB"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "method": "POST",
-    "url": "https://places.googleapis.com/v1/places:searchText",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpHeaderAuth",
-    "sendHeaders": true,
-    "headerParameters": {
-     "parameters": [
-      {
-       "name": "X-Goog-FieldMask",
-       "value": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.rating,places.userRatingCount,places.regularOpeningHours.weekdayDescriptions,places.types,places.businessStatus"
-      }
-     ]
-    },
-    "sendBody": true,
-    "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify({ textQuery: $('Normalizar entrada').first().json.consulta, languageCode: 'es', regionCode: 'ES', pageSize: $('Normalizar entrada').first().json.max }) }}",
-    "options": {
-     "timeout": 20000
-    }
-   },
-   "id": "dd6fa478-ca7f-4bc1-a68f-6f4be85bb8bd",
-   "name": "Google Places",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    880,
-    100
-   ],
-   "credentials": {
-    "httpHeaderAuth": {
-     "id": "",
-     "name": "Google Places"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "operation": "executeQuery",
-    "query": "WITH b AS (\n  INSERT INTO busquedas (proyecto_id, consulta, zona, resultados, llamadas_api)\n  VALUES ($1::uuid, $2, $3, $4::int, 1)\n)\nINSERT INTO uso_api (servicio, llamadas, coste_estimado)\nVALUES ('google_places_text_search', 1, 0.035)\nON CONFLICT (fecha, servicio) DO UPDATE\n  SET llamadas = uso_api.llamadas + 1, coste_estimado = uso_api.coste_estimado + 0.035\nRETURNING llamadas AS busquedas_hoy;\n",
-    "options": {
-     "queryReplacement": "={{ [ $('Asegurar proyecto').first().json.id, $('Normalizar entrada').first().json.consulta, $('Normalizar entrada').first().json.zona, ($('Google Places').first().json.places || []).length ] }}"
-    }
-   },
-   "id": "ac74e1fd-dc59-4f66-88ab-ba82920cad25",
-   "name": "Registrar búsqueda",
-   "type": "n8n-nodes-base.postgres",
-   "typeVersion": 2.5,
-   "position": [
-    1100,
-    100
-   ],
-   "credentials": {
-    "postgres": {
-     "id": "",
-     "name": "Agencia DB"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "// Un item por negocio de Google Places (descarta los cerrados definitivamente)\nconst places = $('Google Places').first().json.places || [];\nconst out = [];\nfor (const p of places) {\n  if (p.businessStatus === 'CLOSED_PERMANENTLY') continue;\n  const comp = p.addressComponents || [];\n  const pick = t => (comp.find(c => (c.types || []).includes(t)) || {}).longText || null;\n  out.push({ json: {\n    place_id: p.id,\n    nombre: (p.displayName && p.displayName.text) || 'Sin nombre',\n    direccion: p.formattedAddress || null,\n    municipio: pick('locality') || pick('administrative_area_level_2'),\n    lat: p.location ? p.location.latitude : null,\n    lng: p.location ? p.location.longitude : null,\n    telefono: p.nationalPhoneNumber || null,\n    web: p.websiteUri || null,\n    google_maps_url: p.googleMapsUri || null,\n    rating: typeof p.rating === 'number' ? p.rating : null,\n    num_resenas: typeof p.userRatingCount === 'number' ? p.userRatingCount : null,\n    horario: p.regularOpeningHours ? JSON.stringify(p.regularOpeningHours.weekdayDescriptions || []) : null,\n    tipos: p.types || [],\n    estado_negocio: p.businessStatus || null,\n  } });\n}\nif (!out.length) throw new Error('Google Places no ha devuelto negocios para: ' + $('Normalizar entrada').first().json.consulta);\nreturn out;\n"
-   },
-   "id": "4baa45fd-ef86-43a4-83c8-68e9f8a4192c",
-   "name": "Separar negocios",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    1320,
-    100
-   ]
-  },
-  {
-   "parameters": {
-    "operation": "executeQuery",
-    "query": "INSERT INTO negocios (place_id, nombre, direccion, municipio, lat, lng, telefono, web, google_maps_url,\n                      rating, num_resenas, horario, tipos, estado_negocio)\nVALUES ($1, $2, $3, $4, $5::float8, $6::float8, $7, $8, $9, $10::numeric, $11::int, $12::jsonb,\n        string_to_array(NULLIF($13, ''), ','), $14)\nON CONFLICT (place_id) DO UPDATE SET\n  nombre = EXCLUDED.nombre, direccion = EXCLUDED.direccion, municipio = EXCLUDED.municipio,\n  lat = EXCLUDED.lat, lng = EXCLUDED.lng, telefono = EXCLUDED.telefono, web = EXCLUDED.web,\n  google_maps_url = EXCLUDED.google_maps_url, rating = EXCLUDED.rating, num_resenas = EXCLUDED.num_resenas,\n  horario = EXCLUDED.horario, tipos = EXCLUDED.tipos, estado_negocio = EXCLUDED.estado_negocio,\n  actualizado_at = now()\nRETURNING *;\n",
-    "options": {
-     "queryReplacement": "={{ [ $json.place_id, $json.nombre, $json.direccion, $json.municipio, $json.lat, $json.lng, $json.telefono, $json.web, $json.google_maps_url, $json.rating, $json.num_resenas, $json.horario, ($json.tipos || []).join(','), $json.estado_negocio ] }}"
-    }
-   },
-   "id": "63a88b29-dbe4-4e4d-ba63-042b85b6c54b",
-   "name": "Guardar negocio",
-   "type": "n8n-nodes-base.postgres",
-   "typeVersion": 2.5,
-   "position": [
-    1540,
-    100
-   ],
-   "credentials": {
-    "postgres": {
-     "id": "",
-     "name": "Agencia DB"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": true,
-      "leftValue": "",
-      "typeValidation": "loose"
-     },
-     "conditions": [
-      {
-       "id": "f7299443-f2c9-433b-b8c1-af1cb8f744b7",
-       "leftValue": "={{ $json.no_contactar }}",
-       "rightValue": "",
-       "operator": {
-        "type": "boolean",
-        "operation": "false",
-        "singleValue": true
-       }
-      }
-     ],
-     "combinator": "and"
-    },
-    "options": {}
-   },
-   "id": "3104f94a-247d-4311-b6a6-fb719f017ee9",
-   "name": "No contactar = no",
-   "type": "n8n-nodes-base.filter",
-   "typeVersion": 2,
-   "position": [
-    1760,
-    100
-   ]
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": true,
-      "leftValue": "",
-      "typeValidation": "loose"
-     },
-     "conditions": [
-      {
-       "id": "cf50866b-7bb2-446c-8adc-caae05c4a1d5",
-       "leftValue": "={{ $json.web }}",
-       "rightValue": "",
-       "operator": {
-        "type": "string",
-        "operation": "notEmpty",
-        "singleValue": true
-       }
-      }
-     ],
-     "combinator": "and"
-    },
-    "options": {}
-   },
-   "id": "c864452e-74f8-4da0-9e2d-3c8d8e494d38",
-   "name": "¿Tiene web?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2,
-   "position": [
-    1980,
-    100
-   ]
-  },
-  {
-   "parameters": {
-    "url": "={{ $json.web }}",
-    "sendHeaders": true,
-    "headerParameters": {
-     "parameters": [
-      {
-       "name": "User-Agent",
-       "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ins AS (\n  INSERT INTO proyectos (nombre, sector, zona)\n  SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM proyectos WHERE nombre = $1)\n  RETURNING id\n)\nSELECT id FROM ins UNION ALL SELECT id FROM proyectos WHERE nombre = $1 LIMIT 1;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.proyecto, $json.sector, $json.zona ] }}"
+        }
       },
-      {
-       "name": "Accept-Language",
-       "value": "es-ES,es;q=0.9"
+      "id": "656a7ed7-67ea-41a0-8ad2-b01d19c3a855",
+      "name": "Asegurar proyecto",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
       }
-     ]
     },
-    "options": {
-     "allowUnauthorizedCerts": true,
-     "redirect": {
-      "redirect": {
-       "followRedirects": true,
-       "maxRedirects": 5
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.rating,places.userRatingCount,places.regularOpeningHours.weekdayDescriptions,places.types,places.businessStatus"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ textQuery: $('Normalizar entrada').first().json.consulta, languageCode: 'es', regionCode: 'ES', pageSize: $('Normalizar entrada').first().json.max }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "dd6fa478-ca7f-4bc1-a68f-6f4be85bb8bd",
+      "name": "Google Places",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Google Places"
+        }
       }
-     },
-     "response": {
-      "response": {
-       "fullResponse": true,
-       "neverError": true,
-       "responseFormat": "text",
-       "outputPropertyName": "body"
-      }
-     },
-     "timeout": 15000,
-     "batching": {
-      "batch": {
-       "batchSize": 5,
-       "batchInterval": 500
-      }
-     }
-    }
-   },
-   "id": "ea1aba2f-4c1f-4853-a4e1-ab7d7bcbcb04",
-   "name": "Descargar web",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    2200,
-    0
-   ],
-   "onError": "continueRegularOutput"
-  },
-  {
-   "parameters": {
-    "jsCode": "// Revisa la web: página de inicio + hasta 3 subpáginas de contacto/cita. Solo hechos comprobables.\nconst n = $('Guardar negocio').item.json;\nconst r = $json || {};\nconst home = String(r.body ?? r.html ?? r.data ?? '');\nconst status = Number(r.statusCode || 0) || null;\nconst responde = !!status && status < 400 && home.length > 200;\n\n// Subpáginas de contacto / cita / reserva del mismo dominio\nconst subRevisadas = [], subErrores = [];\nlet extra = '';\nif (responde) {\n  let base; try { base = new URL(n.web); } catch (e) { base = null; }\n  const links = new Set();\n  if (base) {\n    for (const m of home.matchAll(/<a\\b[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>([\\s\\S]{0,200}?)<\\/a>/gi)) {\n      const href = m[1], txt = m[2].replace(/<[^>]+>/g, ' ');\n      if (!/contact|cita|reserv|pedir|book|appointment|agenda|turno/i.test(href + ' ' + txt)) continue;\n      try { const u = new URL(href, base); if (u.hostname.replace(/^www\\./, '') === base.hostname.replace(/^www\\./, '') && /^https?:/.test(u.protocol)) links.add(u.href.split('#')[0]); } catch (e) {}\n    }\n  }\n  for (const u of [...links].filter(u => u !== n.web).slice(0, 3)) {\n    try {\n      const res = await this.helpers.httpRequest({ url: u, timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130 Safari/537.36' }, json: false });\n      extra += '\\n' + String(res); subRevisadas.push(u);\n    } catch (e) { subErrores.push(u); }\n  }\n}\nconst html = home + extra;\nconst has = re => re.test(html);\nconst first = list => { for (const [name, re] of list) if (re.test(html)) return name; return null; };\nconst chats = [['Tawk.to',/tawk\\.to/i],['Tidio',/tidio/i],['Intercom',/intercom/i],['Crisp',/crisp\\.chat/i],['Zendesk',/zopim|zdassets|zendesk/i],['HubSpot',/hs-scripts|hubspot\\.com\\/conversations/i],['Drift',/drift\\.com|js\\.driftt/i],['LiveChat',/livechatinc/i],['Smartsupp',/smartsupp/i],['Landbot',/landbot/i],['ManyChat',/manychat/i],['Chatbase',/chatbase/i],['Botpress',/botpress/i],['Voiceflow',/voiceflow/i]];\nconst reservas = [['Doctoralia',/doctoralia/i],['Treatwell',/treatwell/i],['Booksy',/booksy/i],['Fresha',/fresha\\.com/i],['Calendly',/calendly\\.com/i],['SimplyBook',/simplybook/i],['Reservio',/reservio/i],['Setmore',/setmore/i],['Acuity',/acuityscheduling/i],['Timp',/timp\\.(es|pro)/i],['Bookitit',/bookitit/i],['Koibox',/koibox/i],['Salonized',/salonized/i],['Flowww',/flowww/i],['Google Reservas',/calendar\\.app\\.google|calendar\\.google\\.com\\/calendar\\/appointments/i]];\nconst cms = first([['WordPress',/wp-content|wp-includes/i],['Wix',/wixstatic|wix\\.com/i],['Shopify',/cdn\\.shopify/i],['Squarespace',/squarespace/i],['Webflow',/webflow/i],['Jimdo',/jimdo/i],['PrestaShop',/prestashop/i],['Joomla',/joomla/i]]);\nconst mail = (html.match(/mailto:([^\"'?\\s>]+)/i) || [])[1] || null;\nconst year = (html.match(/(?:©|&copy;|copyright)\\s*(?:\\d{4}\\s*[-–]\\s*)?((?:19|20)\\d{2})/i) || [])[1] || null;\nconst title = ((home.match(/<title[^>]*>([^<]{0,200})/i) || [])[1] || '').trim() || null;\nreturn { json: {\n  negocio_id: n.id,\n  url: n.web,\n  responde,\n  codigo_http: status,\n  https: /^https:/i.test(n.web || ''),\n  adaptada_movil: responde ? /<meta[^>]+name=[\"']?viewport/i.test(home) : null,\n  whatsapp: responde ? has(/wa\\.me\\/|api\\.whatsapp\\.com|web\\.whatsapp\\.com|whatsapp:\\/\\/|joinchat|getbutton\\.io/i) : null,\n  chat_widget: responde ? first(chats) : null,\n  reserva_online: responde ? first(reservas) : null,\n  formulario: responde ? has(/<form[\\s\\S]{0,4000}?(type=[\"']?email|type=[\"']?tel|mensaje|message|consulta)/i) : null,\n  email_publico: mail ? (() => { try { return decodeURIComponent(mail) } catch (e) { return mail } })().slice(0, 200) : null,\n  cms: responde ? cms : null,\n  detalles: JSON.stringify({ multisede: has(/nuestros centros|nuestras cl[ií]nicas|nuestras sedes|todos (los|nuestros) centros|encuentra tu centro|centro m[aá]s cercano|franquicia/i), titulo: title, anio_copyright: year ? Number(year) : null, tamano_html: home.length, subpaginas_revisadas: subRevisadas, subpaginas_con_error: subErrores }),\n} };\n",
-    "mode": "runOnceForEachItem"
-   },
-   "id": "2e778b34-04d1-47b9-b9a4-52ba6be49cc3",
-   "name": "Analizar web",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    2420,
-    0
-   ]
-  },
-  {
-   "parameters": {
-    "operation": "executeQuery",
-    "query": "INSERT INTO auditorias_web (negocio_id, url, responde, codigo_http, https, adaptada_movil, whatsapp,\n                            chat_widget, reserva_online, formulario, email_publico, cms, detalles)\nVALUES ($1::uuid, $2, $3::boolean, $4::int, $5::boolean, $6::boolean, $7::boolean,\n        $8, $9, $10::boolean, $11, $12, $13::jsonb)\nRETURNING *;\n",
-    "options": {
-     "queryReplacement": "={{ [ $json.negocio_id, $json.url, $json.responde, $json.codigo_http, $json.https, $json.adaptada_movil, $json.whatsapp, $json.chat_widget, $json.reserva_online, $json.formulario, $json.email_publico, $json.cms, $json.detalles ] }}"
-    }
-   },
-   "id": "f4c3dfdb-43fd-41c4-8b60-ba2b7f9f3d40",
-   "name": "Guardar auditoría",
-   "type": "n8n-nodes-base.postgres",
-   "typeVersion": 2.5,
-   "position": [
-    2640,
-    0
-   ],
-   "credentials": {
-    "postgres": {
-     "id": "",
-     "name": "Agencia DB"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "// 1) Calcula la nota de oportunidad con una FÓRMULA FIJA a partir de los hechos.\n// 2) Prepara la petición a Claude, que solo redacta (no puntúa).\nconst MODELO = 'claude-haiku-5-5';   // modelo de Claude\nconst TRATO = 'usted';               // 'usted' o 'tú'\nconst n = $('Guardar negocio').item.json;\nconst a = $json && $json.negocio_id ? $json : null;   // viene de \"Guardar auditoría\" si tenía web\nconst p = $('Normalizar entrada').first().json;\nconst det = a && a.detalles ? (typeof a.detalles === 'string' ? JSON.parse(a.detalles) : a.detalles) : {};\nconst horario = Array.isArray(n.horario) ? n.horario : (typeof n.horario === 'string' ? (() => { try { return JSON.parse(n.horario) } catch (e) { return [] } })() : []);\nconst resenas = n.num_resenas == null ? null : Number(n.num_resenas);\nconst rating = n.rating == null ? null : Number(n.rating);\nconst falta = v => v !== true;   // no detectado o no comprobado = cuenta como carencia probable\n\n// ¿Cadena o franquicia? La web es una página interior (p. ej. /centros/getxo/) en vez del dominio raíz\nlet cadena = false;\ntry { const u = new URL(n.web); const segs = u.pathname.split('/').filter(Boolean); cadena = segs.length >= 2 || /centro|clinica|sede|local|ubicacion|tienda|location|store/i.test(segs[0] || ''); } catch (e) {}\nif (det.multisede) cadena = true;   // la web habla de varios centros/sedes\n\n// HUECO (0-50): lo que le falta\nlet hueco = 0; const motivosHueco = [];\nif (!n.web) { hueco = 35; motivosHueco.push('sin web +35'); }\nelse if (!a || !a.responde) { hueco = 30; motivosHueco.push('la web no carga +30'); }\nelse {\n  const reglas = [[falta(a.whatsapp), 12, 'sin WhatsApp'], [!a.reserva_online, 14, 'sin reserva online'], [!a.chat_widget, 8, 'sin chat'],\n                  [falta(a.formulario), 5, 'sin formulario'], [falta(a.adaptada_movil), 8, 'no adaptada a móvil'], [!a.https, 3, 'sin HTTPS']];\n  for (const [c, pts, txt] of reglas) if (c) { hueco += pts; motivosHueco.push(`${txt} +${pts}`); }\n}\n// CAPACIDAD (0-30): señales de que tiene clientes y presupuesto\nlet capacidad = 0; const motivosCap = [];\nconst ptsRes = resenas == null ? 5 : resenas >= 200 ? 15 : resenas >= 100 ? 12 : resenas >= 50 ? 9 : resenas >= 20 ? 6 : resenas >= 5 ? 3 : 0;\ncapacidad += ptsRes; motivosCap.push(`${resenas ?? 'sin dato de'} reseñas +${ptsRes}`);\nconst ptsRat = rating == null ? 4 : rating >= 4.5 ? 8 : rating >= 4.0 ? 6 : rating >= 3.5 ? 3 : 0;\ncapacidad += ptsRat; motivosCap.push(`valoración ${rating ?? 'sin dato'} +${ptsRat}`);\nif (n.web) { capacidad += 4; motivosCap.push('web propia +4'); }\nif (horario.length) { capacidad += 3; motivosCap.push('horario publicado +3'); }\n// FACILIDAD (0-20): lo fácil que es llegar a quien decide\nlet facilidad = 0; const motivosFac = [];\nif (cadena) { facilidad += 2; motivosFac.push('posible cadena/franquicia +2'); } else { facilidad += 12; motivosFac.push('negocio independiente +12'); }\nif (n.telefono) { facilidad += 5; motivosFac.push('teléfono publicado +5'); }\nif (a && a.email_publico) { facilidad += 3; motivosFac.push('email publicado +3'); }\nconst oportunidad = Math.min(100, hueco + capacidad + facilidad);\nconst puntuacion = { total: oportunidad, hueco, capacidad, facilidad, posible_cadena: cadena, detalle: [...motivosHueco, ...motivosCap, ...motivosFac] };\n\n// HECHOS para Claude\nconst si = v => v === true ? 'sí' : v === false ? 'no detectado' : 'no comprobado';\nconst hechos = [\n  `Nombre: ${n.nombre}`, `Municipio: ${n.municipio || 'desconocido'}`,\n  `Valoración Google: ${rating ?? 'sin dato'} (${resenas ?? 'sin dato'} reseñas)`,\n  `Teléfono publicado: ${n.telefono ? 'sí' : 'no'}`,\n  `Horario publicado: ${horario.length ? horario.join(' | ') : 'sin dato'}`,\n  `Web: ${n.web || 'NO TIENE WEB en Google'}`,\n  `Posible cadena o franquicia (la web es una página interior): ${cadena ? 'sí' : 'no'}`,\n];\nif (n.web) {\n  if (!a || !a.responde) hechos.push(`La web no carga o da error (código ${a ? a.codigo_http : 'sin respuesta'})`);\n  else hechos.push(\n    `Páginas revisadas: inicio${(det.subpaginas_revisadas || []).length ? ' + ' + det.subpaginas_revisadas.length + ' de contacto/cita' : ' (no se encontraron páginas de contacto/cita enlazadas)'}`,\n    `HTTPS: ${a.https ? 'sí' : 'no'}`, `Adaptada a móvil: ${si(a.adaptada_movil)}`,\n    `Botón o enlace de WhatsApp: ${si(a.whatsapp)}`, `Chat en la web: ${a.chat_widget || 'no detectado'}`,\n    `Reserva o cita online: ${a.reserva_online || 'no detectada'}`, `Formulario de contacto: ${si(a.formulario)}`,\n    `Email publicado en la web: ${a.email_publico ? 'sí' : 'no'}`, `Plataforma web: ${a.cms || 'no identificada'}`,\n    `Año del copyright en la web: ${det.anio_copyright || 'no aparece'}`);\n}\nconst prompt = `Eres analista comercial de \"${p.proyecto}\", una agencia de automatización con IA que vende a pymes en España (webs, agentes de WhatsApp y de voz, automatizaciones). Sector objetivo: ${p.sector}. Zona de búsqueda: ${p.zona}.\n\nHECHOS COMPROBADOS del negocio (Google Places y revisión automática de su web):\n${hechos.map(h => '- ' + h).join('\\n')}\n\nNota de oportunidad ya calculada por el sistema (no la cambies ni la menciones): ${oportunidad}/100.\n\nReglas:\n- Usa SOLO estos hechos. Lo que no esté aquí no lo afirmes: ponlo en \"por_comprobar\".\n- \"no detectado\" no significa que no exista (la detección automática puede fallar): trátalo como carencia probable y añade cómo comprobarlo.\n- Si ya tiene WhatsApp, chat o reserva online, NO le vendas lo mismo: propón lo que de verdad le falta o una mejora sobre lo que tiene.\n- Si es posible cadena o franquicia, indícalo en \"por_comprobar\" (quién decide: la central o el centro).\n- No digas dónde está ubicada la agencia ni inventes datos de ella.\n- Precios realistas del mercado español para una pyme de este sector.\n- Mensaje: 3-5 frases, tratando de ${TRATO === 'tú' ? 'tú' : 'usted'} de principio a fin, cercano y profesional, que mencione UNA carencia concreta y proponga una demo de 10 minutos. Sin urgencia falsa ni halagos exagerados.\n- Canal: si hay teléfono, llamada o visita. Email solo si hay email publicado en su web (LSSI), con opción de no recibir más mensajes.\n\nResponde SOLO con JSON válido, sin texto antes ni después:\n{\"carencias\": [\"...\"], \"por_comprobar\": [\"...\"], \"que_vender\": \"servicio concreto\", \"setup_eur\": número, \"mensual_eur\": número, \"gancho\": \"una frase con el problema concreto\", \"canal\": \"llamada|visita|whatsapp|formulario web|email\", \"mensaje\": \"...\"}`;\nreturn { json: {\n  negocio_id: n.id,\n  proyecto_id: $('Asegurar proyecto').first().json.id,\n  modelo: MODELO,\n  oportunidad,\n  puntuacion: JSON.stringify(puntuacion),\n  body: { model: MODELO, max_tokens: 3000, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: prompt }] },\n} };\n",
-    "mode": "runOnceForEachItem"
-   },
-   "id": "7cf5cd91-9498-4b71-8b14-f929598e07df",
-   "name": "Preparar diagnóstico",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    2860,
-    100
-   ]
-  },
-  {
-   "parameters": {
-    "method": "POST",
-    "url": "https://api.anthropic.com/v1/messages",
-    "authentication": "predefinedCredentialType",
-    "nodeCredentialType": "anthropicApi",
-    "sendHeaders": true,
-    "headerParameters": {
-     "parameters": [
-      {
-       "name": "anthropic-version",
-       "value": "2023-06-01"
-      }
-     ]
     },
-    "sendBody": true,
-    "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify($json.body) }}",
-    "options": {
-     "timeout": 60000,
-     "batching": {
-      "batch": {
-       "batchSize": 3,
-       "batchInterval": 1000
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH b AS (\n  INSERT INTO busquedas (proyecto_id, consulta, zona, resultados, llamadas_api)\n  VALUES ($1::uuid, $2, $3, $4::int, 1)\n)\nINSERT INTO uso_api (servicio, llamadas, coste_estimado)\nVALUES ('google_places_text_search', 1, 0.035)\nON CONFLICT (fecha, servicio) DO UPDATE\n  SET llamadas = uso_api.llamadas + 1, coste_estimado = uso_api.coste_estimado + 0.035\nRETURNING llamadas AS busquedas_hoy;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Asegurar proyecto').first().json.id, $('Normalizar entrada').first().json.consulta, $('Normalizar entrada').first().json.zona, ($('Google Places').first().json.places || []).length ] }}"
+        }
+      },
+      "id": "ac74e1fd-dc59-4f66-88ab-ba82920cad25",
+      "name": "Registrar búsqueda",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1100,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
       }
-     }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un item por negocio de Google Places (descarta los cerrados definitivamente)\nconst places = $('Google Places').first().json.places || [];\nconst out = [];\nfor (const p of places) {\n  if (p.businessStatus === 'CLOSED_PERMANENTLY') continue;\n  const comp = p.addressComponents || [];\n  const pick = t => (comp.find(c => (c.types || []).includes(t)) || {}).longText || null;\n  out.push({ json: {\n    place_id: p.id,\n    nombre: (p.displayName && p.displayName.text) || 'Sin nombre',\n    direccion: p.formattedAddress || null,\n    municipio: pick('locality') || pick('administrative_area_level_2'),\n    lat: p.location ? p.location.latitude : null,\n    lng: p.location ? p.location.longitude : null,\n    telefono: p.nationalPhoneNumber || null,\n    web: p.websiteUri || null,\n    google_maps_url: p.googleMapsUri || null,\n    rating: typeof p.rating === 'number' ? p.rating : null,\n    num_resenas: typeof p.userRatingCount === 'number' ? p.userRatingCount : null,\n    horario: p.regularOpeningHours ? JSON.stringify(p.regularOpeningHours.weekdayDescriptions || []) : null,\n    tipos: p.types || [],\n    estado_negocio: p.businessStatus || null,\n  } });\n}\nif (!out.length) throw new Error('Google Places no ha devuelto negocios para: ' + $('Normalizar entrada').first().json.consulta);\nreturn out;\n"
+      },
+      "id": "4baa45fd-ef86-43a4-83c8-68e9f8a4192c",
+      "name": "Separar negocios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO negocios (place_id, nombre, direccion, municipio, lat, lng, telefono, web, google_maps_url,\n                      rating, num_resenas, horario, tipos, estado_negocio)\nVALUES ($1, $2, $3, $4, $5::float8, $6::float8, $7, $8, $9, $10::numeric, $11::int, $12::jsonb,\n        string_to_array(NULLIF($13, ''), ','), $14)\nON CONFLICT (place_id) DO UPDATE SET\n  nombre = EXCLUDED.nombre, direccion = EXCLUDED.direccion, municipio = EXCLUDED.municipio,\n  lat = EXCLUDED.lat, lng = EXCLUDED.lng, telefono = EXCLUDED.telefono, web = EXCLUDED.web,\n  google_maps_url = EXCLUDED.google_maps_url, rating = EXCLUDED.rating, num_resenas = EXCLUDED.num_resenas,\n  horario = EXCLUDED.horario, tipos = EXCLUDED.tipos, estado_negocio = EXCLUDED.estado_negocio,\n  actualizado_at = now()\nRETURNING *;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.place_id, $json.nombre, $json.direccion, $json.municipio, $json.lat, $json.lng, $json.telefono, $json.web, $json.google_maps_url, $json.rating, $json.num_resenas, $json.horario, ($json.tipos || []).join(','), $json.estado_negocio ] }}"
+        }
+      },
+      "id": "63a88b29-dbe4-4e4d-ba63-042b85b6c54b",
+      "name": "Guardar negocio",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "f7299443-f2c9-433b-b8c1-af1cb8f744b7",
+              "leftValue": "={{ $json.no_contactar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3104f94a-247d-4311-b6a6-fb719f017ee9",
+      "name": "No contactar = no",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cf50866b-7bb2-446c-8adc-caae05c4a1d5",
+              "leftValue": "={{ $json.web }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c864452e-74f8-4da0-9e2d-3c8d8e494d38",
+      "name": "¿Tiene web?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.web }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "es-ES,es;q=0.9"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          },
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 500
+            }
+          }
+        }
+      },
+      "id": "ea1aba2f-4c1f-4853-a4e1-ab7d7bcbcb04",
+      "name": "Descargar web",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Revisa la web: página de inicio + hasta 3 subpáginas de contacto/cita. Solo hechos comprobables.\nconst n = $('Guardar negocio').item.json;\nconst r = $json || {};\nconst home = String(r.body ?? r.html ?? r.data ?? '');\nconst status = Number(r.statusCode || 0) || null;\nconst responde = !!status && status < 400 && home.length > 200;\n\n// Subpáginas de contacto / cita / reserva del mismo dominio\nconst subRevisadas = [], subErrores = [];\nlet extra = '';\nif (responde) {\n  let base; try { base = new URL(n.web); } catch (e) { base = null; }\n  const links = new Set();\n  if (base) {\n    for (const m of home.matchAll(/<a\\b[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>([\\s\\S]{0,200}?)<\\/a>/gi)) {\n      const href = m[1], txt = m[2].replace(/<[^>]+>/g, ' ');\n      if (!/contact|cita|reserv|pedir|book|appointment|agenda|turno/i.test(href + ' ' + txt)) continue;\n      try { const u = new URL(href, base); if (u.hostname.replace(/^www\\./, '') === base.hostname.replace(/^www\\./, '') && /^https?:/.test(u.protocol)) links.add(u.href.split('#')[0]); } catch (e) {}\n    }\n  }\n  for (const u of [...links].filter(u => u !== n.web).slice(0, 3)) {\n    try {\n      const res = await this.helpers.httpRequest({ url: u, timeout: 10000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130 Safari/537.36' }, json: false });\n      extra += '\\n' + String(res); subRevisadas.push(u);\n    } catch (e) { subErrores.push(u); }\n  }\n}\nconst html = home + extra;\nconst has = re => re.test(html);\nconst first = list => { for (const [name, re] of list) if (re.test(html)) return name; return null; };\nconst chats = [['Tawk.to',/tawk\\.to/i],['Tidio',/tidio/i],['Intercom',/intercom/i],['Crisp',/crisp\\.chat/i],['Zendesk',/zopim|zdassets|zendesk/i],['HubSpot',/hs-scripts|hubspot\\.com\\/conversations/i],['Drift',/drift\\.com|js\\.driftt/i],['LiveChat',/livechatinc/i],['Smartsupp',/smartsupp/i],['Landbot',/landbot/i],['ManyChat',/manychat/i],['Chatbase',/chatbase/i],['Botpress',/botpress/i],['Voiceflow',/voiceflow/i]];\nconst reservas = [['Doctoralia',/doctoralia/i],['Treatwell',/treatwell/i],['Booksy',/booksy/i],['Fresha',/fresha\\.com/i],['Calendly',/calendly\\.com/i],['SimplyBook',/simplybook/i],['Reservio',/reservio/i],['Setmore',/setmore/i],['Acuity',/acuityscheduling/i],['Timp',/timp\\.(es|pro)/i],['Bookitit',/bookitit/i],['Koibox',/koibox/i],['Salonized',/salonized/i],['Flowww',/flowww/i],['Google Reservas',/calendar\\.app\\.google|calendar\\.google\\.com\\/calendar\\/appointments/i]];\nconst cms = first([['WordPress',/wp-content|wp-includes/i],['Wix',/wixstatic|wix\\.com/i],['Shopify',/cdn\\.shopify/i],['Squarespace',/squarespace/i],['Webflow',/webflow/i],['Jimdo',/jimdo/i],['PrestaShop',/prestashop/i],['Joomla',/joomla/i]]);\nconst mail = (html.match(/mailto:([^\"'?\\s>]+)/i) || [])[1] || null;\nconst year = (html.match(/(?:©|&copy;|copyright)\\s*(?:\\d{4}\\s*[-–]\\s*)?((?:19|20)\\d{2})/i) || [])[1] || null;\nconst title = ((home.match(/<title[^>]*>([^<]{0,200})/i) || [])[1] || '').trim() || null;\nreturn { json: {\n  negocio_id: n.id,\n  url: n.web,\n  responde,\n  codigo_http: status,\n  https: /^https:/i.test(n.web || ''),\n  adaptada_movil: responde ? /<meta[^>]+name=[\"']?viewport/i.test(home) : null,\n  whatsapp: responde ? has(/wa\\.me\\/|api\\.whatsapp\\.com|web\\.whatsapp\\.com|whatsapp:\\/\\/|joinchat|getbutton\\.io/i) : null,\n  chat_widget: responde ? first(chats) : null,\n  reserva_online: responde ? first(reservas) : null,\n  formulario: responde ? has(/<form[\\s\\S]{0,4000}?(type=[\"']?email|type=[\"']?tel|mensaje|message|consulta)/i) : null,\n  email_publico: mail ? (() => { try { return decodeURIComponent(mail) } catch (e) { return mail } })().slice(0, 200) : null,\n  cms: responde ? cms : null,\n  detalles: JSON.stringify({ multisede: has(/nuestros centros|nuestras cl[ií]nicas|nuestras sedes|todos (los|nuestros) centros|encuentra tu centro|centro m[aá]s cercano|franquicia/i), titulo: title, anio_copyright: year ? Number(year) : null, tamano_html: home.length, subpaginas_revisadas: subRevisadas, subpaginas_con_error: subErrores }),\n} };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "2e778b34-04d1-47b9-b9a4-52ba6be49cc3",
+      "name": "Analizar web",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO auditorias_web (negocio_id, url, responde, codigo_http, https, adaptada_movil, whatsapp,\n                            chat_widget, reserva_online, formulario, email_publico, cms, detalles)\nVALUES ($1::uuid, $2, $3::boolean, $4::int, $5::boolean, $6::boolean, $7::boolean,\n        $8, $9, $10::boolean, $11, $12, $13::jsonb)\nRETURNING *;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.negocio_id, $json.url, $json.responde, $json.codigo_http, $json.https, $json.adaptada_movil, $json.whatsapp, $json.chat_widget, $json.reserva_online, $json.formulario, $json.email_publico, $json.cms, $json.detalles ] }}"
+        }
+      },
+      "id": "f4c3dfdb-43fd-41c4-8b60-ba2b7f9f3d40",
+      "name": "Guardar auditoría",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) Calcula la nota de oportunidad con una FÓRMULA FIJA a partir de los hechos.\n// 2) Prepara la petición a Claude, que solo redacta (no puntúa).\nconst MODELO = 'claude-haiku-5-5';   // modelo de Claude\nconst TRATO = 'usted';               // 'usted' o 'tú'\nconst n = $('Guardar negocio').item.json;\nconst a = $json && $json.negocio_id ? $json : null;   // viene de \"Guardar auditoría\" si tenía web\nconst p = $('Normalizar entrada').first().json;\nconst det = a && a.detalles ? (typeof a.detalles === 'string' ? JSON.parse(a.detalles) : a.detalles) : {};\nconst horario = Array.isArray(n.horario) ? n.horario : (typeof n.horario === 'string' ? (() => { try { return JSON.parse(n.horario) } catch (e) { return [] } })() : []);\nconst resenas = n.num_resenas == null ? null : Number(n.num_resenas);\nconst rating = n.rating == null ? null : Number(n.rating);\nconst falta = v => v !== true;   // no detectado o no comprobado = cuenta como carencia probable\n\n// ¿Cadena o franquicia? La web es una página interior (p. ej. /centros/getxo/) en vez del dominio raíz\nlet cadena = false;\ntry { const u = new URL(n.web); const segs = u.pathname.split('/').filter(Boolean); cadena = segs.length >= 2 || /centro|clinica|sede|local|ubicacion|tienda|location|store/i.test(segs[0] || ''); } catch (e) {}\nif (det.multisede) cadena = true;   // la web habla de varios centros/sedes\n\n// HUECO (0-50): lo que le falta\nlet hueco = 0; const motivosHueco = [];\nif (!n.web) { hueco = 35; motivosHueco.push('sin web +35'); }\nelse if (!a || !a.responde) { hueco = 30; motivosHueco.push('la web no carga +30'); }\nelse {\n  const reglas = [[falta(a.whatsapp), 12, 'sin WhatsApp'], [!a.reserva_online, 14, 'sin reserva online'], [!a.chat_widget, 8, 'sin chat'],\n                  [falta(a.formulario), 5, 'sin formulario'], [falta(a.adaptada_movil), 8, 'no adaptada a móvil'], [!a.https, 3, 'sin HTTPS']];\n  for (const [c, pts, txt] of reglas) if (c) { hueco += pts; motivosHueco.push(`${txt} +${pts}`); }\n}\n// CAPACIDAD (0-30): señales de que tiene clientes y presupuesto\nlet capacidad = 0; const motivosCap = [];\nconst ptsRes = resenas == null ? 5 : resenas >= 200 ? 15 : resenas >= 100 ? 12 : resenas >= 50 ? 9 : resenas >= 20 ? 6 : resenas >= 5 ? 3 : 0;\ncapacidad += ptsRes; motivosCap.push(`${resenas ?? 'sin dato de'} reseñas +${ptsRes}`);\nconst ptsRat = rating == null ? 4 : rating >= 4.5 ? 8 : rating >= 4.0 ? 6 : rating >= 3.5 ? 3 : 0;\ncapacidad += ptsRat; motivosCap.push(`valoración ${rating ?? 'sin dato'} +${ptsRat}`);\nif (n.web) { capacidad += 4; motivosCap.push('web propia +4'); }\nif (horario.length) { capacidad += 3; motivosCap.push('horario publicado +3'); }\n// FACILIDAD (0-20): lo fácil que es llegar a quien decide\nlet facilidad = 0; const motivosFac = [];\nif (cadena) { facilidad += 2; motivosFac.push('posible cadena/franquicia +2'); } else { facilidad += 12; motivosFac.push('negocio independiente +12'); }\nif (n.telefono) { facilidad += 5; motivosFac.push('teléfono publicado +5'); }\nif (a && a.email_publico) { facilidad += 3; motivosFac.push('email publicado +3'); }\nconst oportunidad = Math.min(100, hueco + capacidad + facilidad);\nconst puntuacion = { total: oportunidad, hueco, capacidad, facilidad, posible_cadena: cadena, detalle: [...motivosHueco, ...motivosCap, ...motivosFac] };\n\n// HECHOS para Claude\nconst si = v => v === true ? 'sí' : v === false ? 'no detectado' : 'no comprobado';\nconst hechos = [\n  `Nombre: ${n.nombre}`, `Municipio: ${n.municipio || 'desconocido'}`,\n  `Valoración Google: ${rating ?? 'sin dato'} (${resenas ?? 'sin dato'} reseñas)`,\n  `Teléfono publicado: ${n.telefono ? 'sí' : 'no'}`,\n  `Horario publicado: ${horario.length ? horario.join(' | ') : 'sin dato'}`,\n  `Web: ${n.web || 'NO TIENE WEB en Google'}`,\n  `Posible cadena o franquicia (la web es una página interior): ${cadena ? 'sí' : 'no'}`,\n];\nif (n.web) {\n  if (!a || !a.responde) hechos.push(`La web no carga o da error (código ${a ? a.codigo_http : 'sin respuesta'})`);\n  else hechos.push(\n    `Páginas revisadas: inicio${(det.subpaginas_revisadas || []).length ? ' + ' + det.subpaginas_revisadas.length + ' de contacto/cita' : ' (no se encontraron páginas de contacto/cita enlazadas)'}`,\n    `HTTPS: ${a.https ? 'sí' : 'no'}`, `Adaptada a móvil: ${si(a.adaptada_movil)}`,\n    `Botón o enlace de WhatsApp: ${si(a.whatsapp)}`, `Chat en la web: ${a.chat_widget || 'no detectado'}`,\n    `Reserva o cita online: ${a.reserva_online || 'no detectada'}`, `Formulario de contacto: ${si(a.formulario)}`,\n    `Email publicado en la web: ${a.email_publico ? 'sí' : 'no'}`, `Plataforma web: ${a.cms || 'no identificada'}`,\n    `Año del copyright en la web: ${det.anio_copyright || 'no aparece'}`);\n}\nconst prompt = `Eres analista comercial de \"${p.proyecto}\", una agencia de automatización con IA que vende a pymes en España (webs, agentes de WhatsApp y de voz, automatizaciones). Sector objetivo: ${p.sector}. Zona de búsqueda: ${p.zona}.\n\nHECHOS COMPROBADOS del negocio (Google Places y revisión automática de su web):\n${hechos.map(h => '- ' + h).join('\\n')}\n\nNota de oportunidad ya calculada por el sistema (no la cambies ni la menciones): ${oportunidad}/100.\n\nReglas:\n- Usa SOLO estos hechos. Lo que no esté aquí no lo afirmes: ponlo en \"por_comprobar\".\n- \"no detectado\" no significa que no exista (la detección automática puede fallar): trátalo como carencia probable y añade cómo comprobarlo.\n- Si ya tiene WhatsApp, chat o reserva online, NO le vendas lo mismo: propón lo que de verdad le falta o una mejora sobre lo que tiene.\n- Si es posible cadena o franquicia, indícalo en \"por_comprobar\" (quién decide: la central o el centro).\n- No digas dónde está ubicada la agencia ni inventes datos de ella.\n- Precios realistas del mercado español para una pyme de este sector.\n- Mensaje: 3-5 frases, tratando de ${TRATO === 'tú' ? 'tú' : 'usted'} de principio a fin, cercano y profesional, que mencione UNA carencia concreta y proponga una demo de 10 minutos. Sin urgencia falsa ni halagos exagerados.\n- Canal: si hay teléfono, llamada o visita. Email solo si hay email publicado en su web (LSSI), con opción de no recibir más mensajes.\n\nResponde SOLO con JSON válido, sin texto antes ni después:\n{\"carencias\": [\"...\"], \"por_comprobar\": [\"...\"], \"que_vender\": \"servicio concreto\", \"setup_eur\": número, \"mensual_eur\": número, \"gancho\": \"una frase con el problema concreto\", \"canal\": \"llamada|visita|whatsapp|formulario web|email\", \"mensaje\": \"...\"}`;\nreturn { json: {\n  negocio_id: n.id,\n  proyecto_id: $('Asegurar proyecto').first().json.id,\n  modelo: MODELO,\n  oportunidad,\n  puntuacion: JSON.stringify(puntuacion),\n  body: { model: MODELO, max_tokens: 3000, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: prompt }] },\n} };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "7cf5cd91-9498-4b71-8b14-f929598e07df",
+      "name": "Preparar diagnóstico",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 3,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "id": "574ee1e9-d5b8-4faf-8649-308f347153a5",
+      "name": "Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        100
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extrae el JSON de Claude. La nota de oportunidad viene de la fórmula, no de Claude.\nconst prev = $('Preparar diagnóstico').item.json;\nlet d = null, error = null;\ntry {\n  if ($json.error) throw new Error(typeof $json.error === 'string' ? $json.error : ($json.error.message || JSON.stringify($json.error)));\n  const text = (($json.content || []).find(c => c.type === 'text') || {}).text || '';\n  if ($json.stop_reason === 'max_tokens') throw new Error('Respuesta cortada por max_tokens (sube max_tokens en Preparar diagnóstico)');\n  if (!text.includes('{')) throw new Error('Claude no devolvió JSON: ' + text.slice(0, 150));\n  d = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));\n} catch (e) { error = String(e.message || e).slice(0, 300); }\nconst num = v => { const x = Number(v); return Number.isFinite(x) ? x : null; };\nconst arr = v => Array.isArray(v) ? v.map(String) : (v ? [String(v)] : []);\nreturn { json: {\n  negocio_id: prev.negocio_id,\n  proyecto_id: prev.proyecto_id,\n  modelo: prev.modelo,\n  oportunidad: prev.oportunidad,\n  puntuacion: prev.puntuacion,\n  carencias: JSON.stringify(d ? arr(d.carencias) : []),\n  por_comprobar: JSON.stringify(d ? arr(d.por_comprobar) : ['Diagnóstico de IA fallido: ' + error]),\n  que_vender: d ? String(d.que_vender || '') : null,\n  setup_eur: d ? num(d.setup_eur) : null,\n  mensual_eur: d ? num(d.mensual_eur) : null,\n  gancho: d ? String(d.gancho || '') : null,\n  canal: d ? String(d.canal || '') : null,\n  mensaje: d ? String(d.mensaje || '') : null,\n} };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "59304e42-c130-4b70-89f4-3cd20d239c67",
+      "name": "Leer diagnóstico",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH d AS (\n  INSERT INTO diagnosticos (negocio_id, proyecto_id, oportunidad, carencias, por_comprobar, que_vender,\n                            setup_eur, mensual_eur, gancho, canal, mensaje, modelo, puntuacion)\n  VALUES ($1::uuid, $2::uuid, $3::int, $4::jsonb, $5::jsonb, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13::jsonb)\n  RETURNING *\n), u AS (\n  INSERT INTO uso_api (servicio, llamadas) VALUES ('anthropic', 1)\n  ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1\n)\nINSERT INTO leads (proyecto_id, negocio_id, valor_setup, valor_mensual)\nSELECT proyecto_id, negocio_id, setup_eur, mensual_eur FROM d\nON CONFLICT (proyecto_id, negocio_id) DO UPDATE\n  SET valor_setup = COALESCE(EXCLUDED.valor_setup, leads.valor_setup),\n      valor_mensual = COALESCE(EXCLUDED.valor_mensual, leads.valor_mensual), updated_at = now()\nRETURNING id AS lead_id, negocio_id, (SELECT oportunidad FROM d) AS oportunidad;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.negocio_id, $json.proyecto_id, $json.oportunidad, $json.carencias, $json.por_comprobar, $json.que_vender, $json.setup_eur, $json.mensual_eur, $json.gancho, $json.canal, $json.mensaje, $json.modelo, $json.puntuacion ] }}"
+        }
+      },
+      "id": "0703b071-b2cd-4148-9a68-5a8f71cbf9f2",
+      "name": "Guardar diagnóstico y lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3520,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Agencia DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Resumen de la ejecución (se ve en el historial de n8n)\nconst p = $('Normalizar entrada').first().json;\nconst items = $input.all();\nreturn [{ json: {\n  consulta: p.consulta,\n  negocios_encontrados: $('Separar negocios').all().length,\n  leads_creados_o_actualizados: items.length,\n} }];\n"
+      },
+      "id": "c04291f7-f50b-42e9-9e52-059e4d6f2900",
+      "name": "Resumen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        100
+      ]
     }
-   },
-   "id": "574ee1e9-d5b8-4faf-8649-308f347153a5",
-   "name": "Claude",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    3080,
-    100
-   ],
-   "credentials": {
-    "anthropicApi": {
-     "id": "",
-     "name": "Anthropic"
+  ],
+  "connections": {
+    "Webhook (CRM)": {
+      "main": [
+        [
+          {
+            "node": "Normalizar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probar a mano": {
+      "main": [
+        [
+          {
+            "node": "Datos de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de prueba": {
+      "main": [
+        [
+          {
+            "node": "Normalizar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar entrada": {
+      "main": [
+        [
+          {
+            "node": "Asegurar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asegurar proyecto": {
+      "main": [
+        [
+          {
+            "node": "Google Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Places": {
+      "main": [
+        [
+          {
+            "node": "Registrar búsqueda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar búsqueda": {
+      "main": [
+        [
+          {
+            "node": "Separar negocios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar negocios": {
+      "main": [
+        [
+          {
+            "node": "Guardar negocio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar negocio": {
+      "main": [
+        [
+          {
+            "node": "No contactar = no",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No contactar = no": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene web?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar web": {
+      "main": [
+        [
+          {
+            "node": "Analizar web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analizar web": {
+      "main": [
+        [
+          {
+            "node": "Guardar auditoría",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar auditoría": {
+      "main": [
+        [
+          {
+            "node": "Preparar diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "main": [
+        [
+          {
+            "node": "Leer diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Guardar diagnóstico y lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar diagnóstico y lead": {
+      "main": [
+        [
+          {
+            "node": "Resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene web?": {
+      "main": [
+        [
+          {
+            "node": "Descargar web",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
-   },
-   "onError": "continueRegularOutput",
-   "retryOnFail": true,
-   "maxTries": 3,
-   "waitBetweenTries": 5000
   },
-  {
-   "parameters": {
-    "jsCode": "// Extrae el JSON de Claude. La nota de oportunidad viene de la fórmula, no de Claude.\nconst prev = $('Preparar diagnóstico').item.json;\nlet d = null, error = null;\ntry {\n  if ($json.error) throw new Error(typeof $json.error === 'string' ? $json.error : ($json.error.message || JSON.stringify($json.error)));\n  const text = (($json.content || []).find(c => c.type === 'text') || {}).text || '';\n  if ($json.stop_reason === 'max_tokens') throw new Error('Respuesta cortada por max_tokens (sube max_tokens en Preparar diagnóstico)');\n  if (!text.includes('{')) throw new Error('Claude no devolvió JSON: ' + text.slice(0, 150));\n  d = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));\n} catch (e) { error = String(e.message || e).slice(0, 300); }\nconst num = v => { const x = Number(v); return Number.isFinite(x) ? x : null; };\nconst arr = v => Array.isArray(v) ? v.map(String) : (v ? [String(v)] : []);\nreturn { json: {\n  negocio_id: prev.negocio_id,\n  proyecto_id: prev.proyecto_id,\n  modelo: prev.modelo,\n  oportunidad: prev.oportunidad,\n  puntuacion: prev.puntuacion,\n  carencias: JSON.stringify(d ? arr(d.carencias) : []),\n  por_comprobar: JSON.stringify(d ? arr(d.por_comprobar) : ['Diagnóstico de IA fallido: ' + error]),\n  que_vender: d ? String(d.que_vender || '') : null,\n  setup_eur: d ? num(d.setup_eur) : null,\n  mensual_eur: d ? num(d.mensual_eur) : null,\n  gancho: d ? String(d.gancho || '') : null,\n  canal: d ? String(d.canal || '') : null,\n  mensaje: d ? String(d.mensaje || '') : null,\n} };\n",
-    "mode": "runOnceForEachItem"
-   },
-   "id": "59304e42-c130-4b70-89f4-3cd20d239c67",
-   "name": "Leer diagnóstico",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    3300,
-    100
-   ]
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
   },
-  {
-   "parameters": {
-    "operation": "executeQuery",
-    "query": "WITH d AS (\n  INSERT INTO diagnosticos (negocio_id, proyecto_id, oportunidad, carencias, por_comprobar, que_vender,\n                            setup_eur, mensual_eur, gancho, canal, mensaje, modelo, puntuacion)\n  VALUES ($1::uuid, $2::uuid, $3::int, $4::jsonb, $5::jsonb, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13::jsonb)\n  RETURNING *\n), u AS (\n  INSERT INTO uso_api (servicio, llamadas) VALUES ('anthropic', 1)\n  ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1\n)\nINSERT INTO leads (proyecto_id, negocio_id, valor_setup, valor_mensual)\nSELECT proyecto_id, negocio_id, setup_eur, mensual_eur FROM d\nON CONFLICT (proyecto_id, negocio_id) DO UPDATE\n  SET valor_setup = COALESCE(EXCLUDED.valor_setup, leads.valor_setup),\n      valor_mensual = COALESCE(EXCLUDED.valor_mensual, leads.valor_mensual), updated_at = now()\nRETURNING id AS lead_id, negocio_id, (SELECT oportunidad FROM d) AS oportunidad;\n",
-    "options": {
-     "queryReplacement": "={{ [ $json.negocio_id, $json.proyecto_id, $json.oportunidad, $json.carencias, $json.por_comprobar, $json.que_vender, $json.setup_eur, $json.mensual_eur, $json.gancho, $json.canal, $json.mensaje, $json.modelo, $json.puntuacion ] }}"
-    }
-   },
-   "id": "0703b071-b2cd-4148-9a68-5a8f71cbf9f2",
-   "name": "Guardar diagnóstico y lead",
-   "type": "n8n-nodes-base.postgres",
-   "typeVersion": 2.5,
-   "position": [
-    3520,
-    100
-   ],
-   "credentials": {
-    "postgres": {
-     "id": "",
-     "name": "Agencia DB"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "// Resumen de la ejecución (se ve en el historial de n8n)\nconst p = $('Normalizar entrada').first().json;\nconst items = $input.all();\nreturn [{ json: {\n  consulta: p.consulta,\n  negocios_encontrados: $('Separar negocios').all().length,\n  leads_creados_o_actualizados: items.length,\n} }];\n"
-   },
-   "id": "c04291f7-f50b-42e9-9e52-059e4d6f2900",
-   "name": "Resumen",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    3740,
-    100
-   ]
-  }
- ],
- "connections": {
-  "Webhook (CRM)": {
-   "main": [
-    [
-     {
-      "node": "Normalizar entrada",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Probar a mano": {
-   "main": [
-    [
-     {
-      "node": "Datos de prueba",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Datos de prueba": {
-   "main": [
-    [
-     {
-      "node": "Normalizar entrada",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Normalizar entrada": {
-   "main": [
-    [
-     {
-      "node": "Asegurar proyecto",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Asegurar proyecto": {
-   "main": [
-    [
-     {
-      "node": "Google Places",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Google Places": {
-   "main": [
-    [
-     {
-      "node": "Registrar búsqueda",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Registrar búsqueda": {
-   "main": [
-    [
-     {
-      "node": "Separar negocios",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Separar negocios": {
-   "main": [
-    [
-     {
-      "node": "Guardar negocio",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Guardar negocio": {
-   "main": [
-    [
-     {
-      "node": "No contactar = no",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "No contactar = no": {
-   "main": [
-    [
-     {
-      "node": "¿Tiene web?",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Descargar web": {
-   "main": [
-    [
-     {
-      "node": "Analizar web",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Analizar web": {
-   "main": [
-    [
-     {
-      "node": "Guardar auditoría",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Guardar auditoría": {
-   "main": [
-    [
-     {
-      "node": "Preparar diagnóstico",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Preparar diagnóstico": {
-   "main": [
-    [
-     {
-      "node": "Claude",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Claude": {
-   "main": [
-    [
-     {
-      "node": "Leer diagnóstico",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Leer diagnóstico": {
-   "main": [
-    [
-     {
-      "node": "Guardar diagnóstico y lead",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Guardar diagnóstico y lead": {
-   "main": [
-    [
-     {
-      "node": "Resumen",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "¿Tiene web?": {
-   "main": [
-    [
-     {
-      "node": "Descargar web",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Preparar diagnóstico",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  }
- },
- "settings": {
-  "executionOrder": "v1",
-  "timezone": "Europe/Madrid"
- },
- "pinData": {}
+  "pinData": {}
 }

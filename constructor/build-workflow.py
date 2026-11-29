@@ -56,6 +56,7 @@ def descarga(nombre, pos, url):
         'url': url,
         'sendHeaders': True, 'headerParameters': {'parameters': [
             {'name': 'User-Agent', 'value': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'},
+            {'name': 'Accept', 'value': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'},   # sin esto, webs de IONOS/Duda responden en JSON
             {'name': 'Accept-Language', 'value': 'es-ES,es;q=0.9'}]},
         'options': {'allowUnauthorizedCerts': True, 'timeout': 15000,
                     'redirect': {'redirect': {'followRedirects': True, 'maxRedirects': 5}},
