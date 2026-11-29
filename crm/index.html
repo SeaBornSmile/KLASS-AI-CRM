@@ -126,7 +126,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29e · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29f · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -157,7 +157,8 @@ async function load(){
     const data = await api('/leads');
     leads = (Array.isArray(data) ? data : [data]).filter(l => l && l.id);
     fillFilters(); render();
-  } catch (e) { $('#out').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
+    return true;
+  } catch (e) { $('#out').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; toast(e.message); return false; }
 }
 function fillFilters(){
   const keepE = $('#fE').value, keepM = $('#fM').value;
@@ -451,7 +452,12 @@ $('#mWeb').addEventListener('click', e => { if (e.target.id === 'mWeb') closePre
 const pvModo = movil => { $('#pvB').classList.toggle('movil', movil); $('#pvM').setAttribute('aria-pressed', String(movil)); $('#pvD').setAttribute('aria-pressed', String(!movil)); };
 $('#pvD').onclick = () => pvModo(false); $('#pvM').onclick = () => pvModo(true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#mWeb').hidden) closePreview(); else if (!$('#mNueva').hidden) $('#mNueva').hidden = true; else if (!$('#dr').hidden) closeLead(); } });
-$('#bRef').onclick = load;
+$('#bRef').onclick = async () => {
+  const b = $('#bRef'); b.disabled = true; b.textContent = 'Actualizando…';
+  const ok = await load();
+  b.disabled = false; b.textContent = 'Actualizar';
+  if (ok) { toast(`Lista actualizada · ${leads.length} ${leads.length === 1 ? 'negocio' : 'negocios'}`); if (openId && !$('#dr').hidden) openLead(openId); }
+};
 $('#bNueva').onclick = () => { $('#mNueva').hidden = false; $('#nMsg').textContent = ''; $('#nS').focus(); };
 $('#nCancel').onclick = () => $('#mNueva').hidden = true;
 const pick = (sel, other) => $(sel).value === '__otro' ? $(other).value.trim() : $(sel).value;
