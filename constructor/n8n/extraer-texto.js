@@ -1,7 +1,22 @@
 // Junta el texto visible de la portada y de las subpáginas de servicios para que Claude saque los datos reales.
 // Solo se usan como DATOS (nombres de servicios, hechos); los textos de la demo los escribe Claude con sus palabras.
 const lead = $('Datos para web').first().json;
-const cuerpo = r => (r && Number(r.statusCode || 200) < 400) ? String(r.body ?? r.html ?? r.data ?? '') : '';
+// Algunos editores (IONOS / Duda, etc.) devuelven la página como JSON con el HTML dentro: lo sacamos.
+function htmlDe(r) {
+  if (!r || Number(r.statusCode || 200) >= 400) return '';
+  const b = r.body ?? r.html ?? r.data ?? '';
+  if (b && typeof b === 'object') return juntarHtml(b);
+  const s = String(b), t = s.trimStart();
+  if (t.startsWith('{') || t.startsWith('[')) { try { return juntarHtml(JSON.parse(t)); } catch (e) {} }
+  return s;
+}
+function juntarHtml(o, clave = '', out = []) {
+  if (typeof o === 'string') { if (/<[a-z][\s\S]*>/i.test(o) && !/^(css|style|script)/i.test(clave)) out.push(o); }
+  else if (Array.isArray(o)) o.forEach(x => juntarHtml(x, clave, out));
+  else if (o && typeof o === 'object') for (const k of Object.keys(o)) juntarHtml(o[k], k, out);
+  return out.join('\n');
+}
+const cuerpo = htmlDe;
 const portada = cuerpo($('Descargar web').first().json);
 const subs = $('Elegir subpáginas').all().some(i => i.json.extra) ? $input.all().map(i => cuerpo(i.json)) : [];
 function texto(html) {
