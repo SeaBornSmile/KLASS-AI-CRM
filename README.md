@@ -13,9 +13,10 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 | Carpeta | Qué hay | Cómo llega al servidor |
 |---|---|---|
 | `crm/` | Página del CRM (un único HTML, sin dependencias) | **Automático**: el servidor la descarga cada 2 min (ver `server/AUTODEPLOY.md`) |
-| `n8n/` | Workflows: `captacion-negocios.json`, `api-crm.json` | **Manual**: importar en n8n y asignar credenciales |
+| `n8n/` | Workflows: `captacion-negocios.json`, `api-crm.json`, `constructor-web.json` | **Manual**: importar en n8n y asignar credenciales |
+| `constructor/` | Plantilla de webs demo (`render.js`), fotos y script que genera `n8n/constructor-web.json` | Se incluye dentro del workflow al generarlo |
 | `server/` | `install.sh`, `docker-compose.yml`, esquema de BD, monitor, guía | Solo para instalar un servidor nuevo |
-| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002) |
+| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; pendiente: 003, ver `server/CONSTRUCTOR-WEB.md`) |
 
 ## Servidor actual
 
@@ -23,6 +24,7 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 - Servicios Docker: Traefik (HTTPS), PostgreSQL 16, n8n, nginx (CRM), copia diaria, monitor con Telegram
 - `https://app.klass-ai.tech` → CRM (usuario y contraseña) · `/api/*` → webhooks de n8n
 - `https://n8n.klass-ai.tech` → editor de n8n
+- `https://demos.klass-ai.tech/<slug>` → webs demo publicadas (públicas, 30 días, `noindex`)
 
 ## Credenciales de n8n (nombres que esperan los workflows)
 

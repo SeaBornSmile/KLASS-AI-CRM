@@ -87,6 +87,15 @@ services:
       - traefik.http.routers.api.middlewares=crm-auth,api-rewrite
       - traefik.http.middlewares.api-rewrite.replacepathregex.regex=^/api/(.*)
       - traefik.http.middlewares.api-rewrite.replacepathregex.replacement=/webhook/$$1
+      # Webs demo públicas: https://DEMOS/<slug> -> webhook público del workflow «Constructor web».
+      # Solo deja pasar /<slug> (letras, números y guiones): el resto de n8n NO es accesible desde este dominio.
+      - traefik.http.routers.demos.rule=Host(`${DEMOS_DOMAIN}`) && PathRegexp(`^/[a-z0-9-]+/?$$`)
+      - traefik.http.routers.demos.entrypoints=websecure
+      - traefik.http.routers.demos.tls.certresolver=le
+      - traefik.http.routers.demos.service=n8n
+      - traefik.http.routers.demos.middlewares=demos-rewrite
+      - traefik.http.middlewares.demos-rewrite.replacepathregex.regex=^/([a-z0-9-]+)/?$$
+      - traefik.http.middlewares.demos-rewrite.replacepathregex.replacement=/webhook/${DEMOS_WEBHOOK_ID}/demo/$$1
 
   crm:
     image: nginx:alpine

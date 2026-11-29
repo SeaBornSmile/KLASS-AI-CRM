@@ -67,6 +67,14 @@ ul{margin:0;padding-left:18px}
 .mbox{background:var(--bg);border-radius:14px;padding:20px;width:min(480px,100%);display:grid;gap:12px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:90vw}
 .toast[hidden]{display:none}
+.wst{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wurl{font-weight:600;word-break:break-all}
+.pv{background:var(--bg);border-radius:14px;width:min(1280px,100%);height:min(92vh,1000px);display:flex;flex-direction:column;overflow:hidden}
+.pvh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line)}
+.pvh b{margin-right:auto}
+.pvb{flex:1;background:var(--card);display:flex;justify-content:center;overflow:auto}
+.pvb iframe{border:0;background:#fff;height:100%;width:100%;transition:width .2s}
+.pvb.movil iframe{width:390px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
 
 .say{background:var(--card);border-left:4px solid var(--acc);border-radius:6px;padding:10px 12px;white-space:pre-wrap}
 .gstep{display:grid;gap:6px}.gstep h4{margin:6px 0 0;font-size:15px}
@@ -96,6 +104,9 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="out"><div class="empty">Cargando leads…</div></div>
 </main>
 
+<div class="modal" id="mWeb" hidden><div class="pv" role="dialog" aria-modal="true" aria-labelledby="pvT">
+  <div class="pvh"><b id="pvT">Vista previa</b><div class="seg"><button id="pvD" aria-pressed="true">Escritorio</button><button id="pvM" aria-pressed="false">Móvil</button></div><button class="sm" id="pvX">Cerrar</button></div>
+  <div class="pvb" id="pvB"></div></div></div>
 <div class="drawer" id="dr" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dName" id="panel"></div></div>
 
 <div class="modal" id="mNueva" hidden><form class="mbox" id="fNueva">
@@ -109,7 +120,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29b · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29c · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -208,9 +219,10 @@ async function openLead(id){
      ${l.telefono ? `<a class="btn sm" href="tel:${esc(String(l.telefono).replace(/\s/g, ''))}">Llamar ${esc(l.telefono)}</a>` : ''}
      ${web ? `<a class="btn sm" href="${esc(web)}" target="_blank" rel="noopener">Web</a>` : ''}
      ${maps ? `<a class="btn sm" href="${esc(maps)}" target="_blank" rel="noopener">Google Maps</a>` : ''}
-     <button class="sm" id="dBuilder">Copiar datos para el constructor web</button>
    </div>
    <div class="sec"><div style="display:flex;gap:16px;align-items:center"><div class="big">${l.oportunidad ?? '–'}</div><div class="sub">Hueco ${p.hueco ?? '–'}/50 · Capacidad ${p.capacidad ?? '–'}/30 · Facilidad ${p.facilidad ?? '–'}/20<br>${arr(p.detalle).map(esc).join(' · ')}</div></div>${badges(l)}</div>
+   <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Web demo</h3><button class="sm pri" id="wGo">Crear web</button></div>
+    <div id="wBox" class="sub">Cargando…</div></div>
    <div class="sec"><h3>Qué venderle</h3><div><strong>${esc(l.que_vender || '—')}</strong></div><div>${eur(l.valor_setup)} de alta + ${eur(l.valor_mensual)}/mes</div><div class="sub">${esc(l.gancho || '')}</div></div>
    <div class="sec"><h3>Mensaje (${esc(l.canal || 'canal sin definir')})</h3><div class="copybox">${esc(l.mensaje || '—')}</div><div><button class="sm" id="dCopy">Copiar mensaje</button></div></div>
    <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Guion de llamada</h3><span style="display:flex;gap:6px"><button class="sm pri" id="dGuionGo">Preparar guion</button><button class="sm" id="dGuionCopy" hidden>Copiar guion</button></span></div>
@@ -242,7 +254,8 @@ async function openLead(id){
   $('#dSave').onclick = () => saveLead(l);
   $('#dGuionGo').onclick = () => makeGuion(l);
   $('#dGuionCopy').onclick = () => copy(guionText(l._detalle && l._detalle.guion), 'Guion copiado');
-  $('#dBuilder').onclick = () => copy(JSON.stringify(builderData(l), null, 2), 'Datos copiados: pégalos en el constructor web');
+  $('#wGo').onclick = () => makeWeb(l);
+  loadWeb(l);
   try {
     const d = await api('/lead-detalle?id=' + encodeURIComponent(id)); if (openId !== id) return;
     l._detalle = d;
@@ -303,6 +316,67 @@ async function makeGuion(l){
   btn.disabled = false;
 }
 function closeLead(){ $('#dr').hidden = true; openId = null; }
+
+/* Web demo (constructor) */
+const DEMOS = /^app\./.test(location.hostname) ? location.protocol + '//' + location.hostname.replace(/^app\./, 'demos.') : 'https://demos.klass-ai.tech';
+const ESTADO_WEB = {'Lista para revisión': '#9a6200', 'Publicada': '#1d7a42', 'Archivada': '#777', 'Error': '#c4300a'};
+async function loadWeb(l){
+  try { const w = await api('/web?lead_id=' + encodeURIComponent(l.id)); if (openId !== l.id) return; l._web = w && w.id ? w : null; }
+  catch (e) { if (openId === l.id) $('#wBox').innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  renderWeb(l);
+}
+function renderWeb(l){
+  const box = $('#wBox'), w = l._web; if (!box) return;
+  $('#wGo').textContent = w ? 'Crear otra versión' : 'Crear web';
+  if (!w) { box.innerHTML = 'Todavía no hay web. <strong>Crear web</strong> genera una demo con los datos de este negocio en 1 minuto, más o menos. La revisas antes de publicarla.'; return; }
+  const url = w.slug ? DEMOS + '/' + w.slug : null;
+  const pub = w.estado === 'Publicada';
+  box.className = ''; box.style.display = 'grid'; box.style.gap = '8px';
+  box.innerHTML = `<div class="wst"><span class="pill" style="background:${ESTADO_WEB[w.estado] || '#777'}">${esc(w.estado)}</span>
+     <span class="sub">Versión ${esc(w.version)}${Number(w.versiones) > 1 ? ' de ' + esc(w.versiones) : ''} · ${esc(fdate(w.creado_en))}${w.estilo ? ' · estilo ' + esc(w.estilo) : ''}</span></div>
+   ${w.estado === 'Error' ? `<div class="err">No se pudo crear: ${esc(w.error_detalle || 'error desconocido')}</div><div class="sub">Prueba con «Crear otra versión». Si se repite, pásame este mensaje.</div>` : ''}
+   ${pub && url ? `<div><a class="wurl" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></div>
+     <div class="sub">Caduca el ${esc(new Date(w.fecha_expiracion).toLocaleDateString('es-ES', {day: 'numeric', month: 'long'}))} · ${Number(w.visitas) ? `abierta ${esc(w.visitas)} ${Number(w.visitas) === 1 ? 'vez' : 'veces'}, la última el ${esc(fdate(w.ultima_visita))} (cuenta también las tuyas)` : 'nadie la ha abierto todavía'}</div>` : ''}
+   ${w.html ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+     <button class="sm" id="wVer">Vista previa</button>
+     ${!pub ? `<button class="sm pri" id="wPub">Publicar 30 días</button>` : ''}
+     ${pub && url ? `<button class="sm" id="wUrl">Copiar enlace</button><button class="sm" id="wMsg">Copiar mensaje con el enlace</button>` : ''}
+   </div>
+   ${!pub ? `<div class="sub">Revísala antes de publicar: textos de ejemplo, fotos y teléfono.${l._web.version > 1 ? ' Si ya enviaste un enlace, seguirá funcionando y mostrará esta versión.' : ''}</div>` : ''}` : ''}`;
+  if ($('#wVer')) $('#wVer').onclick = () => previewWeb(w, l.nombre);
+  if ($('#wPub')) $('#wPub').onclick = () => publishWeb(l);
+  if ($('#wUrl')) $('#wUrl').onclick = () => copy(url, 'Enlace copiado');
+  if ($('#wMsg')) $('#wMsg').onclick = () => copy(((l.mensaje || '').trim() + '\n\nLe he preparado una propuesta de cómo podría ser su web: ' + url).trim(), 'Mensaje con enlace copiado');
+}
+async function makeWeb(l){
+  const btn = $('#wGo'); btn.disabled = true; btn.textContent = 'Creando… (~1 min)';
+  $('#wBox').innerHTML = 'Claude está escribiendo los textos y montando la web. Puedes seguir usando el CRM.';
+  try {
+    const r = await api('/web-generar', {method: 'POST', body: JSON.stringify({id: l.id})});
+    toast(r && r.estado === 'Error' ? 'La web no se pudo crear: mira el motivo' : 'Web lista para revisar');
+  } catch (e) { toast(e.message); }
+  if (openId === l.id) { btn.disabled = false; await loadWeb(l); }
+}
+async function publishWeb(l){
+  const btn = $('#wPub'); btn.disabled = true;
+  try {
+    const r = await api('/web-publicar', {method: 'POST', body: JSON.stringify({id: l._web.id})});
+    if (!r || !r.slug) throw new Error('No se pudo publicar esta versión');
+    toast('Publicada: ya puedes enviar el enlace');
+  } catch (e) { toast(e.message); }
+  if (openId === l.id) await loadWeb(l);
+}
+function previewWeb(w, nombre){
+  const m = $('#mWeb');
+  $('#pvT').textContent = nombre + ' · versión ' + w.version;
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');   // sin allow-same-origin: la demo no ve el CRM
+  f.setAttribute('title', 'Vista previa de la web');
+  f.srcdoc = w.html;
+  $('#pvB').replaceChildren(f);
+  m.hidden = false; $('#pvX').focus();
+}
+function closePreview(){ $('#mWeb').hidden = true; $('#pvB').replaceChildren(); }
 function builderData(l){
   const d = l._detalle || {}, au = d.auditoria ? obj(d.auditoria) : null, n = d.negocio ? obj(d.negocio) : {};
   return { negocio: { nombre: l.nombre, sector: l.sector, municipio: l.municipio, direccion: n.direccion || null, telefono: l.telefono, web_actual: l.web, google_maps: l.google_maps_url, valoracion: l.rating, num_resenas: l.num_resenas, horario: arr(n.horario) },
@@ -337,7 +411,11 @@ $('#out').addEventListener('drop', e => { const c = e.target.closest('.col'); if
 $('#vList').onclick = () => { view = 'list'; $('#vList').setAttribute('aria-pressed', 'true'); $('#vBoard').setAttribute('aria-pressed', 'false'); render(); };
 $('#vBoard').onclick = () => { view = 'board'; $('#vBoard').setAttribute('aria-pressed', 'true'); $('#vList').setAttribute('aria-pressed', 'false'); render(); };
 $('#dr').addEventListener('click', e => { if (e.target.id === 'dr') closeLead(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#mNueva').hidden) $('#mNueva').hidden = true; else if (!$('#dr').hidden) closeLead(); } });
+$('#pvX').onclick = closePreview;
+$('#mWeb').addEventListener('click', e => { if (e.target.id === 'mWeb') closePreview(); });
+const pvModo = movil => { $('#pvB').classList.toggle('movil', movil); $('#pvM').setAttribute('aria-pressed', String(movil)); $('#pvD').setAttribute('aria-pressed', String(!movil)); };
+$('#pvD').onclick = () => pvModo(false); $('#pvM').onclick = () => pvModo(true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#mWeb').hidden) closePreview(); else if (!$('#mNueva').hidden) $('#mNueva').hidden = true; else if (!$('#dr').hidden) closeLead(); } });
 $('#bRef').onclick = load;
 $('#bNueva').onclick = () => { $('#mNueva').hidden = false; $('#nMsg').textContent = ''; $('#nS').focus(); };
 $('#nCancel').onclick = () => $('#mNueva').hidden = true;

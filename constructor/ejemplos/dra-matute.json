@@ -1,0 +1,85 @@
+{
+  "_info": "Ejemplo de prueba. negocio y auditoria imitan lo que hay en la BD (v_leads + negocios); contenido imita lo que devolverá Claude.",
+  "negocio": {
+    "nombre": "Clínica Medicina Estética - Dra. Alexandra Matute",
+    "municipio": "Getxo",
+    "direccion": "Avenida del Ángel, 2, 48991 Getxo, Bizkaia",
+    "telefono": "944 24 69 86",
+    "web": "https://www.draalexandramatute.es/",
+    "google_maps_url": null,
+    "rating": 4.9,
+    "num_resenas": 34,
+    "lat": null,
+    "lng": null,
+    "horario": ["lunes: 10:00–19:00", "martes: 10:00–19:00", "miércoles: 10:00–19:00", "jueves: 10:00–19:00", "viernes: 10:00–19:00", "sábado: Cerrado", "domingo: Cerrado"]
+  },
+  "auditoria": { "whatsapp": false, "reserva_online": null, "chat_widget": null, "formulario": false, "adaptada_movil": false, "https": true },
+  "contenido": {
+    "estilo": "elegante",
+    "nombre_corto": "Dra. Alexandra Matute",
+    "seo": {
+      "title": "Medicina estética en Getxo · Dra. Alexandra Matute",
+      "description": "Clínica de medicina estética en Getxo. Valoración médica personalizada y tratamientos faciales y corporales. Pide tu cita."
+    },
+    "estrategia": {
+      "avatar": "Mujeres y hombres de 35 a 60 años de Getxo y alrededores que quieren mejorar su piel sin cambiar su cara y buscan a una médica de confianza.",
+      "dolor": "Dudan de a quién confiar su cara y no tienen tiempo de llamar en horario de consulta.",
+      "deseo": "Verse descansados y naturales, con alguien que les explique qué necesitan de verdad.",
+      "propuesta_valor": "Medicina estética con criterio médico, explicada con calma y pensada para que se te vea igual, pero mejor.",
+      "titulares": ["Que se te vea descansada, no diferente", "Medicina estética con criterio médico en Getxo", "Tu piel, en manos de una médica"]
+    },
+    "hero": {
+      "titular": "Que se te vea descansada, no diferente",
+      "subtitulo": "Medicina estética en Getxo con valoración médica personalizada. Te explicamos qué necesitas, qué no, y por qué.",
+      "cta": "Pedir cita"
+    },
+    "problema": {
+      "titulo": "Elegir quién trata tu cara no es una decisión cualquiera",
+      "texto": "Hay mucha información, muchas ofertas y poca gente que te explique las cosas con calma.",
+      "puntos": ["No sabes qué tratamiento te conviene, o si lo necesitas.", "Te preocupa un resultado artificial.", "Quieres preguntar, pero llamar en horario de consulta no siempre es posible."]
+    },
+    "solucion": {
+      "titulo": "Primero, una valoración. Después, un plan hecho para ti",
+      "texto": "En la primera visita la doctora estudia tu piel, escucha lo que te preocupa y te propone solo lo que tiene sentido para ti, con sus pros, sus contras y su mantenimiento."
+    },
+    "etiqueta_servicios": "Tratamientos",
+    "titulo_servicios": "Tratamientos",
+    "intro_servicios": "Faciales y corporales, siempre tras una valoración médica.",
+    "servicios": [
+      { "nombre": "Calidad de la piel", "descripcion": "Peelings, mesoterapia y bioestimulación para una piel más luminosa y uniforme." },
+      { "nombre": "Láser y luz pulsada", "descripcion": "Para manchas, rojeces y depilación, con equipos de última generación." },
+      { "nombre": "Arrugas de expresión", "descripcion": "Tratamiento de la frente, el entrecejo y las patas de gallo con un resultado natural." },
+      { "nombre": "Ácido hialurónico", "descripcion": "Hidratación y volumen donde hace falta, sin exagerar." },
+      { "nombre": "Radiofrecuencia y ultrasonidos", "descripcion": "Tecnología para mejorar la firmeza de la piel de la cara y el cuerpo." },
+      { "nombre": "Tratamientos corporales", "descripcion": "Opciones para mejorar el contorno y la textura de la piel." }
+    ],
+    "beneficios": [
+      { "titulo": "Criterio médico", "texto": "Cada tratamiento lo indica y lo realiza una médica." },
+      { "titulo": "Resultados naturales", "texto": "El objetivo es que te veas bien, no que se note el tratamiento." },
+      { "titulo": "Te lo explicamos todo", "texto": "Sabrás qué te vamos a hacer, cuánto dura y qué cuidados necesitas." },
+      { "titulo": "En el centro de Getxo", "texto": "Fácil de llegar y con horario de lunes a viernes." }
+    ],
+    "oferta": {
+      "titulo": "Tu primera valoración, sin compromiso",
+      "texto": "Ven a conocernos, cuéntanos qué te preocupa y sal con un plan claro. Decides después, con calma."
+    },
+    "faq": [
+      { "pregunta": "¿Tengo que saber qué tratamiento quiero?", "respuesta": "No. En la primera visita la doctora te valora y te propone lo que tiene sentido para ti." },
+      { "pregunta": "¿El resultado se va a notar mucho?", "respuesta": "La idea es que se te vea descansada y natural. Ajustamos cada tratamiento a tu cara." },
+      { "pregunta": "¿Cuánto dura un tratamiento?", "respuesta": "Depende del tratamiento: la mayoría se hacen en una sesión de entre 30 y 60 minutos." },
+      { "pregunta": "¿Puedo volver a mi vida normal al salir?", "respuesta": "En la mayoría de los casos sí. Si un tratamiento necesita cuidados especiales, te lo diremos antes." },
+      { "pregunta": "¿Cómo pido cita?", "respuesta": "Por teléfono o con el formulario de esta página. Te contestamos lo antes posible." }
+    ],
+    "cta_final": {
+      "titulo": "Pide tu cita",
+      "texto": "Déjanos tus datos y te llamamos, o llámanos directamente en horario de consulta."
+    },
+    "chatbot": {
+      "saludo": "Hola, soy el asistente de la clínica de la Dra. Alexandra Matute. ¿En qué te puedo ayudar?",
+      "respuestas": [
+        { "pregunta": "¿Duele?", "respuesta": "La mayoría de los tratamientos son bien tolerados y, cuando hace falta, se usa anestesia tópica. La doctora te lo explicará en tu valoración." },
+        { "pregunta": "Primera visita", "respuesta": "En la primera visita la doctora valora tu piel, resuelve tus dudas y te propone un plan. No tienes que decidir nada en el momento." }
+      ]
+    }
+  }
+}

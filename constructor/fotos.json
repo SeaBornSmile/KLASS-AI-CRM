@@ -1,0 +1,13 @@
+{
+  "_info": "Biblioteca de fotos por sector. Todas de Unsplash (licencia Unsplash: uso comercial gratis, sin atribución obligatoria). Nunca usar plus.unsplash.com (Unsplash+, de pago). Papel: hero, servicio, ambiente, espacio.",
+  "estetica": [
+    { "id": "photo-1713085085470-fba013d67e65", "papel": "hero", "alt": "Profesional aplicando un tratamiento facial a una paciente" },
+    { "id": "photo-1552693673-1bf958298935", "papel": "servicio", "alt": "Tratamiento facial de cuidado de la piel" },
+    { "id": "photo-1700760933574-9f0f4ea9aa3b", "papel": "servicio", "alt": "Sesión de depilación láser" },
+    { "id": "photo-1761718209852-54ca4210183e", "papel": "servicio", "alt": "Tratamiento facial con aparatología" },
+    { "id": "photo-1570172619644-dfd03ed5d881", "papel": "ambiente", "alt": "Paciente relajada durante un tratamiento facial" },
+    { "id": "photo-1781513144825-aa1e284c5950", "papel": "espacio", "alt": "Recepción luminosa de una clínica" },
+    { "id": "photo-1761718210089-ba3bb5ccb54f", "papel": "servicio", "alt": "Persona recibiendo un tratamiento facial" },
+    { "id": "photo-1762625570087-6d98fca29531", "papel": "espacio", "alt": "Sala de espera moderna" }
+  ]
+}
