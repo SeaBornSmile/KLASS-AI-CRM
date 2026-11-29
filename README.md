@@ -1,0 +1,42 @@
+# Klass AI · Agencia OS
+
+Sistema de captación y CRM de la agencia **Klass AI** (`klass-ai.tech`).
+
+```
+Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API del CRM ◄── CRM (app.klass-ai.tech)
+                  (revisa webs, puntúa,                (lee/guarda leads,
+                   diagnóstico con Claude)              guion de llamada con Claude)
+```
+
+## Estructura
+
+| Carpeta | Qué hay | Cómo llega al servidor |
+|---|---|---|
+| `crm/` | Página del CRM (un único HTML, sin dependencias) | **Automático**: el servidor la descarga cada 2 min (ver `server/AUTODEPLOY.md`) |
+| `n8n/` | Workflows: `captacion-negocios.json`, `api-crm.json` | **Manual**: importar en n8n y asignar credenciales |
+| `server/` | `install.sh`, `docker-compose.yml`, esquema de BD, monitor, guía | Solo para instalar un servidor nuevo |
+| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002) |
+
+## Servidor actual
+
+- VPS Hostinger KVM 2 · Ubuntu 24.04 · `/opt/agencia-os`
+- Servicios Docker: Traefik (HTTPS), PostgreSQL 16, n8n, nginx (CRM), copia diaria, monitor con Telegram
+- `https://app.klass-ai.tech` → CRM (usuario y contraseña) · `/api/*` → webhooks de n8n
+- `https://n8n.klass-ai.tech` → editor de n8n
+
+## Credenciales de n8n (nombres que esperan los workflows)
+
+| Nombre | Tipo | Uso |
+|---|---|---|
+| `Agencia DB` | Postgres (host `postgres`, BD `agencia`, usuario `agencia`) | Todos los nodos de base de datos |
+| `Google Places` | Header Auth (`X-Goog-Api-Key`) | Búsqueda de negocios |
+| `Anthropic` | Anthropic | Diagnóstico (Haiku) y guion de llamada (Sonnet) |
+| `CRM (Basic Auth)` | Basic Auth (mismo usuario/contraseña que el CRM) | Todos los webhooks |
+
+Las claves y contraseñas **nunca** van al repositorio: viven en `/opt/agencia-os/.env` y en las credenciales de n8n.
+
+## Puntuación de oportunidad (0–100)
+
+Fórmula fija en el nodo *Preparar diagnóstico*: **Hueco** 0–50 (sin WhatsApp, reservas, chat, formulario, móvil, HTTPS o sin web)
++ **Capacidad** 0–30 (reseñas, valoración, web propia, horario) + **Facilidad** 0–20 (independiente vs. posible cadena, teléfono, email).
+Claude solo redacta el diagnóstico y el mensaje; no puntúa.

@@ -1,0 +1,6 @@
+.env
+*.env
+backups/
+letsencrypt/
+traefik/usersfile
+*.b64

@@ -1,0 +1,494 @@
+{
+ "name": "Agencia OS · API del CRM",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "leads",
+    "authentication": "basicAuth",
+    "responseMode": "lastNode",
+    "responseData": "allEntries",
+    "options": {}
+   },
+   "id": "db52bbfd-c738-487e-a750-e9dcbf514bb5",
+   "name": "GET /api/leads",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "webhookId": "72e238d5-58dc-4ec8-a646-81fd68a60448",
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "",
+     "name": "CRM (Basic Auth)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "SELECT v.id, v.negocio_id, v.estado, v.valor_setup, v.valor_mensual, v.proxima_accion, v.proxima_fecha, v.notas,\n       v.updated_at, v.created_at, v.nombre, v.municipio, v.telefono, v.web, v.rating, v.num_resenas,\n       v.google_maps_url, v.no_contactar, v.oportunidad, v.carencias, v.por_comprobar, v.que_vender,\n       v.gancho, v.canal, v.mensaje, v.whatsapp, v.chat_widget, v.reserva_online, v.adaptada_movil, v.https,\n       v.puntuacion, p.nombre AS proyecto, p.sector\nFROM v_leads v\nJOIN proyectos p ON p.id = v.proyecto_id\nORDER BY v.oportunidad DESC NULLS LAST, v.updated_at DESC\nLIMIT 1000;\n",
+    "options": {}
+   },
+   "id": "5976c917-83bf-4622-a42c-b4a9d3748c91",
+   "name": "Listar leads",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    240,
+    0
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "",
+     "name": "Agencia DB"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "lead-detalle",
+    "authentication": "basicAuth",
+    "responseMode": "lastNode",
+    "responseData": "firstEntryJson",
+    "options": {}
+   },
+   "id": "26fc2dc5-0a9b-449d-ac31-e4467339e7af",
+   "name": "GET /api/lead-detalle",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    200
+   ],
+   "webhookId": "adbffa8e-c4d2-4c42-9ea8-01ec910651c5",
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "",
+     "name": "CRM (Basic Auth)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "SELECT\n  (SELECT COALESCE(json_agg(json_build_object('tipo', a.tipo, 'detalle', a.detalle, 'fecha', a.created_at) ORDER BY a.created_at DESC), '[]'::json)\n     FROM actividad a WHERE a.lead_id = l.id) AS actividad,\n  (SELECT row_to_json(w) FROM (SELECT url, responde, codigo_http, https, adaptada_movil, whatsapp, chat_widget, reserva_online,\n            formulario, email_publico, cms, detalles, revisada_at\n          FROM auditorias_web WHERE negocio_id = l.negocio_id ORDER BY revisada_at DESC LIMIT 1) w) AS auditoria,\n  (SELECT json_build_object('direccion', n.direccion, 'horario', n.horario, 'tipos', n.tipos, 'capturado_at', n.capturado_at)\n     FROM negocios n WHERE n.id = l.negocio_id) AS negocio,\n  l.guion, l.guion_at, l.id\nFROM leads l WHERE l.id = $1::uuid;\n",
+    "options": {
+     "queryReplacement": "={{ [ $json.query.id ] }}"
+    }
+   },
+   "id": "29eafa05-ef60-412d-917b-b82c68995d7b",
+   "name": "Detalle del lead",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    240,
+    200
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "",
+     "name": "Agencia DB"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "lead",
+    "authentication": "basicAuth",
+    "responseMode": "lastNode",
+    "responseData": "firstEntryJson",
+    "options": {}
+   },
+   "id": "f287fcc0-8ce4-4e6c-ac37-390eaf2c76f2",
+   "name": "POST /api/lead",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    400
+   ],
+   "webhookId": "7b356818-0a6b-4f3a-9926-c477c15ca226",
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "",
+     "name": "CRM (Basic Auth)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Valida lo que envía el CRM antes de tocar la base de datos\nconst b = $input.first().json.body || {};\nconst ESTADOS = ['Nuevo','Contactado','Reunión','Propuesta','Ganado','Perdido'];\nconst TIPOS = ['llamada','whatsapp','email','visita','reunion','nota'];\nif (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) throw new Error('id de lead no válido');\nif (!ESTADOS.includes(b.estado)) throw new Error('estado no válido');\nconst fecha = String(b.proxima_fecha || '');\nif (fecha && !/^\\d{4}-\\d{2}-\\d{2}$/.test(fecha)) throw new Error('fecha no válida (AAAA-MM-DD)');\nconst tipo = TIPOS.includes(b.tipo) ? b.tipo : '';\nreturn [{ json: {\n  id: b.id, estado: b.estado,\n  notas: String(b.notas || '').slice(0, 5000),\n  proxima_accion: String(b.proxima_accion || '').slice(0, 300),\n  proxima_fecha: fecha,\n  no_contactar: b.no_contactar === true,\n  tipo, detalle: tipo ? String(b.detalle || '').slice(0, 2000) : '',\n} }];\n"
+   },
+   "id": "cf165a4e-1821-4065-a6cf-4f1af1fa1e49",
+   "name": "Validar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    400
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "WITH cur AS (SELECT id, estado FROM leads WHERE id = $1::uuid),\nup AS (\n  UPDATE leads l SET estado = $2, notas = NULLIF($3, ''), proxima_accion = NULLIF($4, ''),\n         proxima_fecha = NULLIF($5, '')::date, updated_at = now()\n  WHERE l.id = $1::uuid RETURNING l.*\n),\nnc AS (\n  UPDATE negocios n SET no_contactar = $6::boolean, actualizado_at = now()\n  FROM up WHERE n.id = up.negocio_id AND n.no_contactar IS DISTINCT FROM $6::boolean RETURNING n.id\n),\na1 AS (\n  INSERT INTO actividad (lead_id, tipo, detalle)\n  SELECT up.id, 'estado', cur.estado || ' → ' || up.estado FROM up JOIN cur ON cur.id = up.id\n  WHERE cur.estado IS DISTINCT FROM up.estado\n),\na2 AS (\n  INSERT INTO actividad (lead_id, tipo, detalle)\n  SELECT up.id, 'baja', CASE WHEN $6::boolean THEN 'Marcado como NO CONTACTAR' ELSE 'Quitada la marca de no contactar' END\n  FROM up WHERE EXISTS (SELECT 1 FROM nc)\n),\na3 AS (\n  INSERT INTO actividad (lead_id, tipo, detalle)\n  SELECT up.id, $7, $8 FROM up WHERE COALESCE($7, '') <> '' AND COALESCE($8, '') <> ''\n)\nSELECT up.id, up.estado, up.notas, up.proxima_accion, up.proxima_fecha, up.updated_at FROM up;\n",
+    "options": {
+     "queryReplacement": "={{ [ $json.id, $json.estado, $json.notas, $json.proxima_accion, $json.proxima_fecha, $json.no_contactar, $json.tipo, $json.detalle ] }}"
+    }
+   },
+   "id": "b0b972a8-b311-48ef-a511-6f81c166525e",
+   "name": "Guardar lead",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    480,
+    400
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "",
+     "name": "Agencia DB"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "health",
+    "authentication": "basicAuth",
+    "responseMode": "lastNode",
+    "responseData": "firstEntryJson",
+    "options": {}
+   },
+   "id": "68f265da-953f-4a05-87d6-af44586767c7",
+   "name": "GET /api/health",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    600
+   ],
+   "webhookId": "cb6d76e7-44c7-44bf-9b87-c07e164a5536",
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "",
+     "name": "CRM (Basic Auth)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "05465d8e-2726-4795-809d-c24ac41accb2",
+       "name": "ok",
+       "value": true,
+       "type": "boolean"
+      },
+      {
+       "id": "35a75ee2-f5c8-46e5-9ee6-113a6819d418",
+       "name": "hora",
+       "value": "={{ $now.toISO() }}",
+       "type": "string"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "e4b25ee1-73ee-44fb-b01b-530eca3ce25e",
+   "name": "OK",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    240,
+    600
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "guion",
+    "authentication": "basicAuth",
+    "responseMode": "lastNode",
+    "responseData": "firstEntryJson",
+    "options": {}
+   },
+   "id": "f62e141a-c844-4a93-9854-6a8ec9ecd652",
+   "name": "POST /api/guion",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    800
+   ],
+   "webhookId": "1e3359ca-9ecf-46e1-921a-de33a966fefd",
+   "credentials": {
+    "httpBasicAuth": {
+     "id": "",
+     "name": "CRM (Basic Auth)"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const b = $input.first().json.body || {};\nif (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) throw new Error('id de lead no válido');\nreturn [{ json: { id: b.id } }];\n"
+   },
+   "id": "56a6a1e4-d66e-4f87-81aa-87f0bdc54033",
+   "name": "Validar id",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "SELECT v.id, v.nombre, v.municipio, v.telefono, v.web, v.rating, v.num_resenas, v.oportunidad, v.carencias,\n       v.por_comprobar, v.que_vender, v.gancho, v.valor_setup, v.valor_mensual, v.whatsapp, v.chat_widget,\n       v.reserva_online, v.adaptada_movil, v.puntuacion, v.estado, v.notas, p.sector, p.nombre AS proyecto, n.horario\nFROM v_leads v\nJOIN proyectos p ON p.id = v.proyecto_id\nJOIN negocios n ON n.id = v.negocio_id\nWHERE v.id = $1::uuid;\n",
+    "options": {
+     "queryReplacement": "={{ [ $json.id ] }}"
+    }
+   },
+   "id": "265d5734-e8aa-4b43-b113-e14c0393e20d",
+   "name": "Datos para guion",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    480,
+    800
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "",
+     "name": "Agencia DB"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Prepara la petición a Claude para el guion de llamada de ESTE negocio\nconst MODELO = 'claude-sonnet-5-5';\nconst VENDEDOR = 'Borja';            // quién llama\nconst TRATO = 'usted';\nconst l = $input.first().json;\nif (!l.id) throw new Error('Lead no encontrado');\nconst arr = v => Array.isArray(v) ? v : [];\nconst p = l.puntuacion && typeof l.puntuacion === 'object' ? l.puntuacion : {};\nconst horario = Array.isArray(l.horario) ? l.horario.join(' | ') : 'sin dato';\nconst tiene = [l.whatsapp ? 'WhatsApp en la web' : null, l.chat_widget ? 'chat ' + l.chat_widget : null, l.reserva_online ? 'reservas con ' + l.reserva_online : null].filter(Boolean);\nconst datos = [\n  `Negocio: ${l.nombre} (${l.sector}), ${l.municipio || ''}`,\n  `Google: ${l.rating ?? 'sin dato'} estrellas, ${l.num_resenas ?? 'sin dato'} reseñas`,\n  `Horario: ${horario}`,\n  `Web: ${l.web || 'no tiene'}`,\n  `Ya tiene: ${tiene.length ? tiene.join(', ') : 'nada de esto detectado (WhatsApp, chat, reserva online)'}`,\n  `Le falta (diagnóstico): ${arr(l.carencias).join(' / ') || 'sin datos'}`,\n  `Sin confirmar todavía: ${arr(l.por_comprobar).join(' / ') || '—'}`,\n  `Qué le proponemos: ${l.que_vender || '—'} (${l.valor_setup ?? '?'} € de alta + ${l.valor_mensual ?? '?'} €/mes)`,\n  `Posible cadena/franquicia: ${p.posible_cadena ? 'sí' : 'no'}`,\n  `Estado en el CRM: ${l.estado}${l.notas ? '. Notas previas: ' + l.notas : ''}`,\n];\nconst prompt = `Prepara el guion de una llamada en frío para ${VENDEDOR}, de \"${l.proyecto}\", una agencia pequeña de automatización con IA (agentes de WhatsApp y de voz, webs, automatizaciones). Es nuevo llamando y le cuesta: el guion debe darle seguridad, sonar natural y no a vendedor de teléfono.\n\nDATOS REALES DEL NEGOCIO:\n${datos.map(d => '- ' + d).join('\\n')}\n\nENFOQUE (aplica estas ideas, sin nombrarlas):\n- El objetivo NO es vender en la llamada: es conseguir una demo de 10 minutos o, si no, saber quién decide y cuándo llamar.\n- Apertura con permiso y motivo concreto en una frase: quién es, por qué llama a ESTE negocio (algo real que ha visto) y pedir 30 segundos.\n- Mostrar que ha hecho los deberes con UN dato concreto y positivo de su negocio, sin halagos exagerados.\n- Preguntar antes que contar: preguntas abiertas sobre su día a día (citas fuera de horario, llamadas perdidas, WhatsApp sin contestar). Que sea la otra persona quien reconozca el problema.\n- Escuchar y reflejar lo que diga antes de proponer.\n- Petición pequeña y concreta: 10 minutos, dos opciones de día y hora.\n- Respetar un no a la primera: dejar la puerta abierta, sin insistir ni presionar. Nada de urgencia falsa ni de exagerar resultados.\n- Recepción como aliada: amable, pedir ayuda para saber quién lleva la agenda o quién decide.\n- Si es posible cadena, averiguar si decide el centro o la central.\n- Si ya tiene alguna herramienta, no criticarla: preguntar cómo le funciona y proponer complementarla.\n- Trato de ${TRATO}. Frases cortas, fáciles de decir en voz alta. Nada de jerga técnica.\n- No inventes datos ni casos de éxito ni cifras de otros clientes.\n\nResponde SOLO con JSON válido, sin texto fuera:\n{\"objetivo\": \"una frase\", \"antes_de_llamar\": [\"2-4 comprobaciones rápidas\"], \"apertura_recepcion\": \"qué decir si contesta recepción\", \"apertura_decisor\": \"qué decir si contesta quien decide\", \"preguntas\": [{\"pregunta\": \"...\", \"para_que\": \"qué buscas saber\"}], \"propuesta\": \"cómo conectar su respuesta con la demo\", \"objeciones\": [{\"objecion\": \"...\", \"respuesta\": \"...\"}], \"cierre\": \"cómo cerrar la cita con dos opciones de día/hora\", \"buzon_de_voz\": \"mensaje de 20 segundos si no contesta\", \"despues\": [\"qué hacer tras la llamada\"], \"consejos\": [\"2-3 consejos de tono para esta llamada\"]}\nIncluye 4-5 preguntas y 6 objeciones (al menos: no tengo tiempo, ya tenemos algo, mándamelo por email, ¿cuánto cuesta?, lo tiene que ver otra persona, no nos interesa).`;\nreturn [{ json: { id: l.id, body: { model: MODELO, max_tokens: 4000, thinking: { type: 'disabled' }, messages: [{ role: 'user', content: prompt }] } } }];\n"
+   },
+   "id": "4d970ac7-0b32-4122-9ac8-902129acffb6",
+   "name": "Preparar guion",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://api.anthropic.com/v1/messages",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "anthropicApi",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "anthropic-version",
+       "value": "2023-06-01"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}",
+    "options": {
+     "timeout": 120000
+    }
+   },
+   "id": "ebc96f22-3e43-4411-9771-0f1fc48a24da",
+   "name": "Claude (guion)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    960,
+    800
+   ],
+   "credentials": {
+    "anthropicApi": {
+     "id": "",
+     "name": "Anthropic"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 3000
+  },
+  {
+   "parameters": {
+    "jsCode": "const id = $('Preparar guion').first().json.id;\nconst r = $input.first().json;\nif (r.error) throw new Error('Claude: ' + (typeof r.error === 'string' ? r.error : (r.error.message || JSON.stringify(r.error))));\nif (r.stop_reason === 'max_tokens') throw new Error('El guion salió cortado (sube max_tokens)');\nconst text = ((r.content || []).find(c => c.type === 'text') || {}).text || '';\nif (!text.includes('{')) throw new Error('Claude no devolvió JSON');\nconst g = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));\nreturn [{ json: { id, guion: JSON.stringify(g) } }];\n"
+   },
+   "id": "52c52aaa-0ad6-4774-8ac7-1372da63501a",
+   "name": "Leer guion",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    800
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "executeQuery",
+    "query": "WITH u AS (\n  INSERT INTO uso_api (servicio, llamadas) VALUES ('anthropic', 1)\n  ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1\n)\nUPDATE leads SET guion = $2::jsonb, guion_at = now() WHERE id = $1::uuid\nRETURNING id, guion, guion_at;\n",
+    "options": {
+     "queryReplacement": "={{ [ $json.id, $json.guion ] }}"
+    }
+   },
+   "id": "b1e8ddc0-dad3-4e6b-bf10-323d7a47757f",
+   "name": "Guardar guion",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    1440,
+    800
+   ],
+   "credentials": {
+    "postgres": {
+     "id": "",
+     "name": "Agencia DB"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "GET /api/leads": {
+   "main": [
+    [
+     {
+      "node": "Listar leads",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "GET /api/lead-detalle": {
+   "main": [
+    [
+     {
+      "node": "Detalle del lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "POST /api/lead": {
+   "main": [
+    [
+     {
+      "node": "Validar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validar": {
+   "main": [
+    [
+     {
+      "node": "Guardar lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "GET /api/health": {
+   "main": [
+    [
+     {
+      "node": "OK",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "POST /api/guion": {
+   "main": [
+    [
+     {
+      "node": "Validar id",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validar id": {
+   "main": [
+    [
+     {
+      "node": "Datos para guion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Datos para guion": {
+   "main": [
+    [
+     {
+      "node": "Preparar guion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar guion": {
+   "main": [
+    [
+     {
+      "node": "Claude (guion)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Claude (guion)": {
+   "main": [
+    [
+     {
+      "node": "Leer guion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leer guion": {
+   "main": [
+    [
+     {
+      "node": "Guardar guion",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Europe/Madrid"
+ },
+ "pinData": {}
+}
