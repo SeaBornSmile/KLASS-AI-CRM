@@ -43,7 +43,18 @@ La migración debe terminar sin errores (`CREATE TABLE`, `CREATE INDEX`).
 
 ## Cómo funciona
 
-- **Crear web**: n8n lee el lead, Claude (Sonnet) escribe solo los textos en JSON, se validan (sin precios, testimonios ni promesas) y la plantilla `constructor/render.js` monta el HTML. Cada intento es una versión nueva; nunca se sobrescribe.
+- **Crear web**: n8n lee el lead y **su web actual** (portada + hasta 2 páginas de servicios o tratamientos), Claude (Sonnet) escribe los textos en JSON con sus servicios reales y sus palabras (sin copiar frases), se usa su color de marca si es legible, se validan (sin precios, testimonios ni promesas) y la plantilla `constructor/render.js` monta el HTML. Cada intento es una versión nueva; nunca se sobrescribe.
 - **Publicar**: la versión queda pública 30 días en `demos.klass-ai.tech/<nombre-negocio>`. Si publicas otra versión, **hereda el mismo enlace**: el que ya enviaste sigue funcionando.
 - **Visitas**: cada vez que alguien abre la demo se cuenta (también cuando la abres tú). Si sube después de enviar el enlace, el cliente la ha mirado: buen momento para llamar.
 - Si cambias la plantilla o la biblioteca de fotos: `python3 constructor/build-workflow.py` y vuelve a importar el workflow.
+
+## Actualizar el workflow (cuando cambie `n8n/constructor-web.json`)
+
+1. En n8n, desactiva y **borra** el workflow «Agencia OS · Constructor web» antiguo.
+2. Importa el nuevo y asigna las credenciales como la primera vez (5 de Postgres, 3 Basic Auth, Anthropic).
+3. Abre **GET demo/:slug (pública)** → *Production URL* y copia el código largo que va después de `/webhook/`.
+4. En la consola del VPS (cambia CODIGO por ese código):
+   ```bash
+   cd /opt/agencia-os && sed -i 's/^DEMOS_WEBHOOK_ID=.*/DEMOS_WEBHOOK_ID=CODIGO/' .env && docker compose up -d
+   ```
+5. Activa el workflow y comprueba `https://demos.klass-ai.tech/prueba`.

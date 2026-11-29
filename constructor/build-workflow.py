@@ -5,7 +5,7 @@ import json, pathlib, re
 
 RAIZ = pathlib.Path(__file__).resolve().parent
 REPO = RAIZ.parent
-DEMO_WEBHOOK_ID = '5f0c2c1e-7d3a-4b8e-9a61-2d4c8b7e1a90'   # fijo: la ruta de Traefik lo usa (DEMOS_WEBHOOK_ID en .env)
+DEMO_WEBHOOK_ID = 'db50d1e1-6d7d-4c94-9d98-a14a76f98a03'   # n8n puede cambiarlo al importar: entonces copia el nuevo en DEMOS_WEBHOOK_ID del .env
 
 render = (RAIZ / 'render.js').read_text()
 render = re.sub(r"\nif \(typeof module.*\n?$", "\n", render)          # en n8n no hay module.exports
@@ -14,6 +14,8 @@ fotos.pop('_info', None)
 montar = (RAIZ / 'n8n' / 'montar-web.js').read_text()
 montar = montar.replace('/*@@FOTOS@@*/ {}', json.dumps(fotos, ensure_ascii=False)).replace('/*@@RENDER@@*/', render)
 preparar = (RAIZ / 'n8n' / 'preparar-web.js').read_text()
+elegir = (RAIZ / 'n8n' / 'elegir-subpaginas.js').read_text()
+extraer = (RAIZ / 'n8n' / 'extraer-texto.js').read_text()
 
 CRED_PG = {'postgres': {'id': '', 'name': 'Agencia DB'}}
 CRED_AUTH = {'httpBasicAuth': {'id': '', 'name': 'CRM (Basic Auth)'}}
@@ -48,6 +50,18 @@ def sql(nombre, pos, query, reemplazos, siempre=False):
 def code(nombre, pos, js):
     return nodo(nombre, 'n8n-nodes-base.code', 2, pos, {'jsCode': js})
 
+def descarga(nombre, pos, url):
+    """Descarga una página como texto. Nunca para el flujo: si falla, sigue sin ese texto."""
+    return nodo(nombre, 'n8n-nodes-base.httpRequest', 4.2, pos, {
+        'url': url,
+        'sendHeaders': True, 'headerParameters': {'parameters': [
+            {'name': 'User-Agent', 'value': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36'},
+            {'name': 'Accept-Language', 'value': 'es-ES,es;q=0.9'}]},
+        'options': {'allowUnauthorizedCerts': True, 'timeout': 15000,
+                    'redirect': {'redirect': {'followRedirects': True, 'maxRedirects': 5}},
+                    'response': {'response': {'fullResponse': True, 'neverError': True, 'responseFormat': 'text', 'outputPropertyName': 'body'}}}},
+        onError='continueRegularOutput', alwaysOutputData=True)
+
 # ---------- 1) POST /api/web-generar  {id: lead_id} ----------
 y = 0
 unir(
@@ -63,15 +77,19 @@ JOIN negocios n ON n.id = v.negocio_id
 LEFT JOIN LATERAL (SELECT formulario FROM auditorias_web y WHERE y.negocio_id = v.negocio_id ORDER BY revisada_at DESC LIMIT 1) a ON true
 WHERE v.id = $1::uuid;
 """, '={{ [ $json.id ] }}'),
-    code('Preparar web', [660, y], preparar),
-    nodo('Claude (web)', 'n8n-nodes-base.httpRequest', 4.2, [880, y], {
+    descarga('Descargar web', [660, y], "={{ $json.web || 'https://klass-ai.tech/' }}"),
+    code('Elegir subpáginas', [880, y], elegir),
+    descarga('Descargar subpáginas', [1100, y], '={{ $json.url }}'),
+    code('Extraer texto', [1320, y], extraer),
+    code('Preparar web', [1540, y], preparar),
+    nodo('Claude (web)', 'n8n-nodes-base.httpRequest', 4.2, [1760, y], {
         'method': 'POST', 'url': 'https://api.anthropic.com/v1/messages',
         'authentication': 'predefinedCredentialType', 'nodeCredentialType': 'anthropicApi',
         'sendHeaders': True, 'headerParameters': {'parameters': [{'name': 'anthropic-version', 'value': '2023-06-01'}]},
         'sendBody': True, 'specifyBody': 'json', 'jsonBody': '={{ JSON.stringify($json.body) }}',
         'options': {'timeout': 180000}}, {'anthropicApi': {'id': '', 'name': 'Anthropic'}}),
-    code('Montar web', [1100, y], montar),
-    sql('Guardar web', [1320, y], """WITH u AS (
+    code('Montar web', [1980, y], montar),
+    sql('Guardar web', [2200, y], """WITH u AS (
   INSERT INTO uso_api (servicio, llamadas) VALUES ('anthropic', 1)
   ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1
 ), v AS (SELECT COALESCE(MAX(version), 0) + 1 AS n FROM webs WHERE negocio_id = $1::uuid)

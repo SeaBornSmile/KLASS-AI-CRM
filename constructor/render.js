@@ -32,8 +32,20 @@ function elegirFotos(fotos) {
   return { hero, servicios: por('servicio'), ambiente: por('ambiente')[0] || resto[0], espacio: por('espacio')[0] || resto[1] };
 }
 
-function renderDemo({ negocio = {}, auditoria = {}, contenido = {}, fotos = [], estilo, agencia = 'Klass AI' }) {
-  const E = ESTILOS[estilo || contenido.estilo] || ESTILOS.elegante;
+// Color de marca de su web: solo si es legible con texto blanco (contraste >= 4.5)
+function colorUsable(hex) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null;
+  let h = m[1]; if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const [r, g, b] = [0, 2, 4].map(i => lin(parseInt(h.slice(i, i + 2), 16)));
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (L + 0.05) >= 4.5 ? '#' + h.toLowerCase() : null;
+}
+
+function renderDemo({ negocio = {}, auditoria = {}, contenido = {}, fotos = [], estilo, colorMarca, agencia = 'Klass AI' }) {
+  const base = ESTILOS[estilo || contenido.estilo] || ESTILOS.elegante;
+  const marca = colorUsable(colorMarca);
+  const E = marca ? { ...base, acento: marca } : base;
   const c = contenido, n = negocio;
   const F = elegirFotos(fotos);
   const nombre = c.nombre_corto || n.nombre || 'Tu negocio';
@@ -53,6 +65,7 @@ function renderDemo({ negocio = {}, auditoria = {}, contenido = {}, fotos = [], 
   const ctaTexto = (c.hero && c.hero.cta) || 'Pedir cita';
   const ctaHref = '#cita';
   const ejemplo = '<p class="nota">Texto de ejemplo: en la web definitiva irán tus servicios y tus palabras.</p>';
+  const notaServicios = c.servicios_reales ? '<p class="nota">Servicios tomados de tu web actual. Las descripciones son una propuesta: las revisamos contigo.</p>' : ejemplo;
 
   const estrellas = rating ? `<span class="est" aria-hidden="true">★★★★★</span>` : '';
   const chatData = {
@@ -261,7 +274,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     const f = i < 3 ? F.servicios[i] : null;   // fotos solo en la primera fila: filas uniformes
     return `<article class="card">${f ? `<div class="ft" role="img" aria-label="${esc(f.alt)}" style="background-image:url('${foto(f.id, 800)}')"></div>` : ''}<div class="cx"><h3>${esc(s.nombre)}</h3><p class="sub">${esc(s.descripcion)}</p></div></article>`;
   }).join('')}</div>
-  ${ejemplo}
+  ${notaServicios}
   <div class="ben">${beneficios.map(b => `<div><h3>${esc(b.titulo)}</h3><p class="sub">${esc(b.texto)}</p></div>`).join('')}</div>
 </div></section>
 
