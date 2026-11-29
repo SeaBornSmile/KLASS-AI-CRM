@@ -371,6 +371,7 @@ function validarContenido(c) {
   const prohibido = [['testimonio', 'menciona testimonios'], ['garantiz', 'promete resultados garantizados'], ['100%', 'promesa del 100 %'], ['antes y después', 'antes y después'], ['€', 'incluye precios']];
   for (const [t, m] of prohibido) if (texto.includes(t)) p.push('Texto no permitido: ' + m);
   if (/"[^"]{0,40}(dice|opina)[^"]*"/.test(texto)) p.push('Posible reseña inventada');
+  if (/\d[\d.,]*\s*(eur\b|euros?\b)|\b(eur|euros?)\s*\d|\bprecio(s)? desde\s*\d|\d\s*(€|eur)\s*\/\s*(mes|sesi)/i.test(texto)) p.push('Texto no permitido: incluye precios');
   return p;
 }
 
