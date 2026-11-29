@@ -126,7 +126,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29f · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29g · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -404,7 +404,7 @@ async function publishWeb(l){
 }
 function previewWeb(w, nombre){
   const m = $('#mWeb');
-  $('#pvT').textContent = nombre + ' · versión ' + w.version;
+  $('#pvT').textContent = 'Vista previa · ' + nombre;
   const f = document.createElement('iframe');
   f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');   // sin allow-same-origin: la demo no ve el CRM
   f.setAttribute('title', 'Vista previa de la web');
