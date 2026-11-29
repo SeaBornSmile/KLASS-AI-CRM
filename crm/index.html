@@ -126,7 +126,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29h · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-11-29i · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -410,7 +410,7 @@ function previewWeb(w, nombre){
   f.setAttribute('title', 'Vista previa de la web');
   // En srcdoc los enlaces «#seccion» apuntarían al propio CRM: se resuelven dentro de la demo,
   // y los enlaces externos (Google Maps, su web…) se abren en otra pestaña.
-  const ajuste = '<base target="_blank"><script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href^=\'#\']");if(!a)return;e.preventDefault();var id=a.getAttribute("href").slice(1),t=id?document.getElementById(id):null;(t||document.body).scrollIntoView({behavior:"smooth"});});<\/script>';
+  const ajuste = '<base target="_blank"><script>window.__KLASS_WEB_ID=' + JSON.stringify(String(w.id)) + ';window.__KLASS_API=' + JSON.stringify(DEMOS + '/api/chat') + ';document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href^=\'#\']");if(!a)return;e.preventDefault();var id=a.getAttribute("href").slice(1),t=id?document.getElementById(id):null;(t||document.body).scrollIntoView({behavior:"smooth"});});<\/script>';
   f.srcdoc = /<head[^>]*>/i.test(w.html) ? w.html.replace(/<head[^>]*>/i, m => m + ajuste) : ajuste + w.html;
   $('#pvB').replaceChildren(f);
   m.hidden = false; $('#pvX').focus();

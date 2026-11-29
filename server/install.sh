@@ -125,6 +125,19 @@ services:
       - traefik.http.routers.demos.middlewares=demos-rewrite
       - traefik.http.middlewares.demos-rewrite.replacepathregex.regex=^/([a-z0-9-]+)/?$$
       - traefik.http.middlewares.demos-rewrite.replacepathregex.replacement=/webhook/${DEMOS_WEBHOOK_ID}/demo/$$1
+      # Chat con IA de las demos: https://DEMOS/api/chat -> webhook público «demo-chat» (workflow «Chat de las demos»)
+      - traefik.http.routers.demos-chat.rule=Host(`${DEMOS_DOMAIN}`) && Path(`/api/chat`)
+      - traefik.http.routers.demos-chat.entrypoints=websecure
+      - traefik.http.routers.demos-chat.tls.certresolver=le
+      - traefik.http.routers.demos-chat.service=n8n
+      - traefik.http.routers.demos-chat.middlewares=demos-chat-limit,demos-chat-cors,demos-chat-rewrite
+      - traefik.http.middlewares.demos-chat-rewrite.replacepath.path=/webhook/demo-chat
+      - traefik.http.middlewares.demos-chat-limit.ratelimit.average=20
+      - traefik.http.middlewares.demos-chat-limit.ratelimit.period=1m
+      - traefik.http.middlewares.demos-chat-limit.ratelimit.burst=10
+      - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolalloworiginlist=*
+      - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolallowmethods=POST,OPTIONS
+      - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolallowheaders=Content-Type
 
   crm:
     image: nginx:alpine
