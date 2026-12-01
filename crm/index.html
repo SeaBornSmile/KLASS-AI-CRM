@@ -438,7 +438,7 @@ function previewWeb(w, nombre){
   const m = $('#mWeb');
   $('#pvT').textContent = 'Vista previa · ' + nombre;
   const f = document.createElement('iframe');
-  f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');   // sin allow-same-origin: la demo no ve el CRM
+  f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');   // sin allow-same-origin: la demo no ve el CRM
   f.setAttribute('title', 'Vista previa de la web');
   // En srcdoc los enlaces «#seccion» apuntarían al propio CRM: se resuelven dentro de la demo,
   // y los enlaces externos (Google Maps, su web…) se abren en otra pestaña.
