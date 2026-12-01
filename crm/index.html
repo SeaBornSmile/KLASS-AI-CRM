@@ -86,11 +86,15 @@ ul{margin:0;padding-left:18px}
 .gstep{display:grid;gap:6px}.gstep h4{margin:6px 0 0;font-size:15px}
 details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}details.obj summary{cursor:pointer;font-weight:600}
 .runb[hidden]{display:none}
-.busq{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:12px;scroll-snap-type:x proximity}
-.busq[hidden],.bqh[hidden]{display:none}
-.bq{flex:none;display:grid;justify-items:start;gap:2px;min-height:0;padding:10px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-weight:400;text-align:left;scroll-snap-align:start;max-width:260px}
-.bq b{font-weight:600}.bq.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
-.bqh{font-size:13px;color:var(--mute);margin:0 0 6px}
+.bqh[hidden]{display:none}
+.filters>.seg{flex:0 0 auto}
+.filters>#fBw{flex:2 1 260px}
+.bql{display:grid;gap:6px;max-height:55vh;overflow:auto}
+.bql label{display:flex;gap:10px;align-items:center;font-weight:400;font-size:15px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.bql input{width:auto;min-height:0;accent-color:var(--acc)}
+.bql .sub{margin-left:auto;white-space:nowrap}
+.bqh .lnk{background:none;border:0;padding:0;min-height:0;color:var(--acc2);text-decoration:underline;font-weight:600;font-size:13px;cursor:pointer}
+.bqh{font-size:14px;color:var(--mute);margin:0 0 10px}
 .runb{background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.runb .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);animation:pl 1s infinite alternate}@keyframes pl{to{opacity:.25}}@media(prefers-reduced-motion:reduce){.runb .dot{animation:none}}
 .big{font:800 64px/.9 "Sofia Sans Condensed",sans-serif;color:var(--acc);flex:none}
 @media(max-width:820px){.row{grid-template-columns:34px minmax(0,1fr) 110px}.row .hide-s{display:none}}
@@ -103,10 +107,10 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
 </div></header>
 <main>
  <div id="run" class="runb" hidden></div>
- <p class="bqh" id="busqT" hidden>Tus búsquedas · pulsa una para ver solo sus negocios</p>
- <div class="busq" id="busq" hidden></div>
+ <p class="bqh" id="busqInfo" hidden></p>
  <div class="kpis" id="kpis"></div>
  <div class="filters">
+  <div id="fBw" hidden><label for="fB">Búsqueda</label><select id="fB"></select></div>
   <div class="q"><label for="fQ">Buscar</label><input id="fQ" placeholder="Nombre, municipio, servicio…" autocomplete="off"></div>
   <div><label for="fE">Estado</label><select id="fE"></select></div>
   <div><label for="fM">Municipio</label><select id="fM"></select></div>
@@ -122,6 +126,13 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
   <div class="pvb" id="pvB"></div></div></div>
 <div class="drawer" id="dr" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dName" id="panel"></div></div>
 
+<div class="modal" id="mBq" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mBqT">
+ <h2 id="mBqT">Tus búsquedas</h2>
+ <p class="sub" style="margin:0">Desmarca las que no quieras ver. Sus negocios dejan de aparecer, salvo que también salgan en otra búsqueda que sí tengas marcada. No se borra nada: puedes volver a marcarlas cuando quieras.</p>
+ <div class="bql" id="bqList"></div>
+ <div style="display:flex;justify-content:flex-end"><button class="pri" type="button" id="bqOk">Listo</button></div>
+</div></div>
+
 <div class="modal" id="mNueva" hidden><form class="mbox" id="fNueva">
  <h2>Nueva búsqueda</h2>
  <p class="sub" style="margin:0">Busca negocios reales en Google, revisa sus webs y los puntúa. Tarda 1–3 minutos según el número de negocios.</p>
@@ -133,7 +144,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-01a · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-01b · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -160,27 +171,53 @@ async function api(path, opts = {}){
 }
 
 let selBusq = (() => { try { return localStorage.getItem('klass.busq') || ''; } catch (e) { return ''; } })();
+let ocultas = (() => { try { return new Set(JSON.parse(localStorage.getItem('klass.ocultas') || '[]')); } catch (e) { return new Set(); } })();
+const guardar = () => { try { localStorage.setItem('klass.busq', selBusq); localStorage.setItem('klass.ocultas', JSON.stringify([...ocultas])); } catch (e) {} };
 const fmtF = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleString('es-ES', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
 const cap = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
-const enBusq = (l, id) => arr(l.busquedas).some(b => b && b.id === id);
+// Misma búsqueda = mismo sector y misma zona, aunque se lanzara varias veces o con/sin tildes
+const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const gkey = b => norm(b.sector) + '|' + norm(b.zona);
+const busqDe = l => arr(l.busquedas).filter(b => b && b.id);
+const enBusq = (l, k) => busqDe(l).some(b => gkey(b) === k);
+const oculto = l => { const bs = busqDe(l); return bs.length > 0 && bs.every(b => ocultas.has(gkey(b))); };
 function searches(){
   const m = new Map();
-  for (const l of leads) for (const b of arr(l.busquedas)) {
-    if (!b || !b.id) continue;
-    let s = m.get(b.id); if (!s) { s = {id: b.id, sector: b.sector, zona: b.zona, fecha: b.fecha, leads: []}; m.set(b.id, s); }
-    s.leads.push(l);
+  for (const l of leads) for (const b of busqDe(l)) {
+    const k = gkey(b);
+    let s = m.get(k);
+    if (!s) { s = {key: k, sector: b.sector, zona: b.zona, fecha: b.fecha, ids: new Set(), leads: new Map()}; m.set(k, s); }
+    if (new Date(b.fecha) > new Date(s.fecha)) s.fecha = b.fecha;
+    if (tildes(b.sector) > tildes(s.sector)) s.sector = b.sector;
+    if (tildes(b.zona) > tildes(s.zona)) s.zona = b.zona;
+    s.ids.add(b.id); s.leads.set(l.id, l);
   }
-  return [...m.values()].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  return [...m.values()].map(s => ({...s, n: s.ids.size, leads: [...s.leads.values()]})).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 }
-function setBusq(id){ selBusq = id || ''; try { localStorage.setItem('klass.busq', selBusq); } catch (e) {} render(); }
+const tildes = t => String(t || '').normalize('NFD').length - String(t || '').length;   // nº de tildes: elegir la grafía más completa
+const negocios = n => n === 1 ? '1 negocio' : n + ' negocios';
+const etiqueta = s => `${cap(s.sector || 'Búsqueda')} · ${s.zona || ''}`;
+function setBusq(k){ selBusq = k || ''; guardar(); render(); }
 function renderBusq(){
-  const S = searches(), box = $('#busq');
-  if (selBusq && !S.some(s => s.id === selBusq)) selBusq = '';
-  box.hidden = $('#busqT').hidden = !S.length;
-  if (!S.length) return;
-  const card = (id, t1, t2, t3) => `<button class="bq${selBusq === id ? ' on' : ''}" data-b="${esc(id)}" aria-pressed="${selBusq === id}"><b>${esc(t1)}</b><span>${esc(t2)}</span><span class="sub">${esc(t3)}</span></button>`;
-  box.innerHTML = card('', 'Todas', 'Todas las búsquedas', leads.length + ' negocios') +
-    S.map(s => card(s.id, cap(s.sector || 'Búsqueda'), s.zona || '', `${fmtF(s.fecha)} · ${s.leads.length} negocios · mejor nota ${Math.max(...s.leads.map(l => num(l.oportunidad)))}`)).join('');
+  const S = searches();
+  $('#fBw').hidden = !S.length;
+  if (selBusq && !S.some(s => s.key === selBusq)) { selBusq = ''; guardar(); }
+  const visibles = S.filter(s => !ocultas.has(s.key) || s.key === selBusq);
+  const nOcultas = S.filter(s => ocultas.has(s.key)).length;
+  const total = leads.filter(l => !oculto(l)).length;
+  $('#fB').innerHTML = `<option value="">Todas · ${negocios(total)}</option>` +
+    visibles.map(s => `<option value="${esc(s.key)}">${esc(etiqueta(s))} · ${negocios(s.leads.length)}</option>`).join('') +
+    `<option value="__gest">Gestionar búsquedas…${nOcultas ? ` (${nOcultas} oculta${nOcultas > 1 ? 's' : ''})` : ''}</option>`;
+  $('#fB').value = selBusq;
+  const info = $('#busqInfo'), s = S.find(x => x.key === selBusq);
+  info.hidden = !s;
+  if (s) info.innerHTML = `<strong>${esc(etiqueta(s))}</strong> · ${negocios(s.leads.length)} · ${s.n > 1 ? `lanzada ${s.n} veces, la última` : 'lanzada'} el ${esc(fmtF(s.fecha))} · mejor nota ${Math.max(...s.leads.map(l => num(l.oportunidad)))} · <button class="lnk" type="button" id="bqHide">Ocultar esta búsqueda</button>`;
+  const h = $('#bqHide'); if (h) h.onclick = () => { ocultas.add(selBusq); selBusq = ''; guardar(); render(); toast('Búsqueda ocultada. Puedes recuperarla en «Gestionar búsquedas…»'); };
+}
+function abrirGestion(){
+  const S = searches();
+  $('#bqList').innerHTML = S.map(s => `<label><input type="checkbox" data-k="${esc(s.key)}"${ocultas.has(s.key) ? '' : ' checked'}><span><strong>${esc(etiqueta(s))}</strong><br><span class="sub">${s.n > 1 ? s.n + ' veces · ' : ''}última el ${esc(fmtF(s.fecha))}</span></span><span class="sub">${negocios(s.leads.length)}</span></label>`).join('') || '<p class="sub">Aún no hay búsquedas.</p>';
+  $('#mBq').hidden = false; $('#bqOk').focus();
 }
 async function load(){
   try {
@@ -200,11 +237,11 @@ function fillFilters(){
 function filtered(){
   const q = $('#fQ').value.trim().toLowerCase(), e = $('#fE').value, m = $('#fM').value, o = num($('#fO').value), nc = $('#fNC').checked;
   return leads.filter(l => (!q || [l.nombre, l.municipio, l.que_vender, l.sector].join(' ').toLowerCase().includes(q))
-    && (!selBusq || enBusq(l, selBusq))
+    && (selBusq ? enBusq(l, selBusq) : !oculto(l))
     && (!e || e === 'Todos' || l.estado === e) && (!m || l.municipio === m) && num(l.oportunidad) >= o && (!nc || !l.no_contactar));
 }
 function kpis(){
-  const base = selBusq ? leads.filter(l => enBusq(l, selBusq)) : leads;
+  const base = selBusq ? leads.filter(l => enBusq(l, selBusq)) : leads.filter(l => !oculto(l));
   const vivos = base.filter(l => l.estado !== 'Perdido' && !l.no_contactar);
   const curso = base.filter(l => ['Contactado','Reunión','Propuesta'].includes(l.estado)).length;
   const gan = base.filter(l => l.estado === 'Ganado');
@@ -478,7 +515,10 @@ $('#out').addEventListener('drop', e => { const c = e.target.closest('.col'); if
   const l = leads.find(x => x.id === e.dataTransfer.getData('text/plain')); if (!l || l.estado === c.dataset.estado) return;
   const prev = l.estado; l.estado = c.dataset.estado; render();
   saveLead(l, {id: l.id, estado: c.dataset.estado, proxima_fecha: String(l.proxima_fecha || '').slice(0, 10), proxima_accion: l.proxima_accion || '', notas: l.notas || '', no_contactar: !!l.no_contactar, tipo: '', detalle: ''}).catch(() => { l.estado = prev; render(); }); });
-$('#busq').addEventListener('click', e => { const b = e.target.closest('.bq'); if (b) setBusq(b.dataset.b); });
+$('#fB').addEventListener('change', e => { if (e.target.value === '__gest') { e.target.value = selBusq; abrirGestion(); } else setBusq(e.target.value); });
+$('#bqList').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; if (e.target.checked) ocultas.delete(k); else { ocultas.add(k); if (selBusq === k) selBusq = ''; } guardar(); render(); });
+$('#bqOk').onclick = () => $('#mBq').hidden = true;
+$('#mBq').addEventListener('click', e => { if (e.target.id === 'mBq') $('#mBq').hidden = true; });
 ['#fQ','#fE','#fM','#fO','#fNC'].forEach(s => $(s).addEventListener('input', render));
 $('#vList').onclick = () => { view = 'list'; $('#vList').setAttribute('aria-pressed', 'true'); $('#vBoard').setAttribute('aria-pressed', 'false'); render(); };
 $('#vBoard').onclick = () => { view = 'board'; $('#vBoard').setAttribute('aria-pressed', 'true'); $('#vList').setAttribute('aria-pressed', 'false'); render(); };
@@ -487,7 +527,8 @@ $('#pvX').onclick = closePreview;
 $('#mWeb').addEventListener('click', e => { if (e.target.id === 'mWeb') closePreview(); });
 const pvModo = movil => { $('#pvB').classList.toggle('movil', movil); $('#pvM').setAttribute('aria-pressed', String(movil)); $('#pvD').setAttribute('aria-pressed', String(!movil)); };
 $('#pvD').onclick = () => pvModo(false); $('#pvM').onclick = () => pvModo(true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#mWeb').hidden) closePreview(); else if (!$('#mNueva').hidden) $('#mNueva').hidden = true; else if (!$('#dr').hidden) closeLead(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#mBq').hidden) { $('#mBq').hidden = true; return; }
+  if (e.key === 'Escape') { if (!$('#mWeb').hidden) closePreview(); else if (!$('#mNueva').hidden) $('#mNueva').hidden = true; else if (!$('#dr').hidden) closeLead(); } });
 $('#bRef').onclick = async () => {
   const b = $('#bRef'); b.disabled = true; b.textContent = 'Actualizando…';
   const ok = await load();
@@ -503,7 +544,7 @@ function showRun(sector, zona, max){
   const box = $('#run'); let left = 150; box.hidden = false;
   const paint = () => { box.innerHTML = `<span class="dot"></span><strong>Buscando ${esc(sector)} en ${esc(zona)}</strong><span class="sub">hasta ${max} negocios · ${left > 0 ? 'actualizo solo en ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'actualizando…'}</span><button class="sm" id="runNow" style="margin-left:auto">Actualizar ya</button>`; $('#runNow').onclick = finish; };
   const lanzada = Date.now() - 60000;
-  const finish = async () => { clearInterval(runTimer); runTimer = null; const antes = leads.length; await load(); const nueva = searches().find(s => new Date(s.fecha).getTime() >= lanzada); if (nueva) setBusq(nueva.id); box.hidden = true; const nuevos = leads.length - antes; toast(nuevos > 0 ? `${nuevos} leads nuevos` : 'Sin leads nuevos todavía: si la búsqueda sigue en curso, pulsa Actualizar en un minuto'); };
+  const finish = async () => { clearInterval(runTimer); runTimer = null; const antes = leads.length; await load(); const nueva = searches().find(s => new Date(s.fecha).getTime() >= lanzada); if (nueva) { ocultas.delete(nueva.key); setBusq(nueva.key); } box.hidden = true; const nuevos = leads.length - antes; toast(nuevos > 0 ? `${nuevos} leads nuevos` : 'Sin leads nuevos todavía: si la búsqueda sigue en curso, pulsa Actualizar en un minuto'); };
   clearInterval(runTimer); paint(); runTimer = setInterval(() => { left -= 1; if (left <= 0) finish(); else paint(); }, 1000);
 }
 $('#fNueva').addEventListener('submit', async e => { e.preventDefault();
