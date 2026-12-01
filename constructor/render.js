@@ -335,7 +335,7 @@ ${wa ? `<a class="wa" href="${esc(wa)}" rel="nofollow noopener" aria-label="Escr
   <div class="bot-h"><div><b>${esc(nombre)}</b><small>Asistente automático · demo</small></div><button id="botX" aria-label="Cerrar">×</button></div>
   <div class="msgs" id="msgs" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
-  <form class="bot-in" id="botF"><input id="botI" autocomplete="off" maxlength="500" placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta"><button type="submit" aria-label="Enviar">➤</button></form>
+  <div class="bot-in" id="botF"><input id="botI" autocomplete="off" maxlength="500" placeholder="Escribe tu pregunta…" aria-label="Escribe tu pregunta" enterkeyhint="send"><button type="button" id="botS" aria-label="Enviar">➤</button></div>
   <div class="bot-av">Asistente automático (IA) de demostración: las citas se guardan en un calendario de pruebas.</div>
 </div>
 <script type="application/json" id="chatData">${JSON.stringify(chatData).replace(/</g, '\\u003c')}</script>
@@ -349,9 +349,9 @@ const fila = document.querySelector('.hor tr[data-d="' + hoy + '"]');
 if (fila) { fila.classList.add('hoy'); $('#hoyT').textContent = 'Hoy'; $('#hoyD').textContent = fila.cells[1].textContent; }
 // Formulario de demo: no envía nada
 const f = $('#fCita');
-if (f) f.addEventListener('submit', e => { e.preventDefault(); $('#fOk').hidden = false; });
+if (f) { f.addEventListener('submit', e => { e.preventDefault(); $('#fOk').hidden = false; }); f.querySelector('button').addEventListener('click', e => { e.preventDefault(); $('#fOk').hidden = false; }); }
 // Asistente: IA con reservas (chat de las demos en n8n). Si no hay conexión, respuestas fijas.
-const msgs = $('#msgs'), chips = $('#chips'), bot = $('#bot'), botB = $('#botB'), form = $('#botF'), inp = $('#botI');
+const msgs = $('#msgs'), chips = $('#chips'), bot = $('#bot'), botB = $('#botB'), inp = $('#botI');
 const add = (t, quien) => { const d = document.createElement('div'); d.className = 'm ' + quien; d.textContent = t; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; return d; };
 const fijas = [
   { p: 'Tratamientos', r: D.servicios.length ? 'Trabajamos, entre otros:\\n• ' + D.servicios.join('\\n• ') : 'Cuéntanos qué te interesa y te orientamos.' },
@@ -394,7 +394,8 @@ async function enviar(t) {
   }
   ocupado = false;
 }
-form.addEventListener('submit', e => { e.preventDefault(); enviar(inp.value); });
+$('#botS').onclick = () => enviar(inp.value);
+inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); enviar(inp.value); } });
 let abierto = false;
 function abrir(v) {
   abierto = v; bot.hidden = !v; botB.setAttribute('aria-expanded', String(v));

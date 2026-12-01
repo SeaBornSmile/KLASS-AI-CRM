@@ -153,9 +153,9 @@
   {
    "parameters": {
     "operation": "executeQuery",
-    "query": "WITH b AS (\n  INSERT INTO busquedas (proyecto_id, consulta, zona, resultados, llamadas_api)\n  VALUES ($1::uuid, $2, $3, $4::int, 1)\n)\nINSERT INTO uso_api (servicio, llamadas, coste_estimado)\nVALUES ('google_places_text_search', 1, 0.035)\nON CONFLICT (fecha, servicio) DO UPDATE\n  SET llamadas = uso_api.llamadas + 1, coste_estimado = uso_api.coste_estimado + 0.035\nRETURNING llamadas AS busquedas_hoy;\n",
+    "query": "WITH b AS (\n  INSERT INTO busquedas (proyecto_id, sector, consulta, zona, resultados, llamadas_api)\n  VALUES ($1::uuid, $5, $2, $3, $4::int, 1)\n  RETURNING id\n), u AS (\n  INSERT INTO uso_api (servicio, llamadas, coste_estimado)\n  VALUES ('google_places_text_search', 1, 0.035)\n  ON CONFLICT (fecha, servicio) DO UPDATE\n    SET llamadas = uso_api.llamadas + 1, coste_estimado = uso_api.coste_estimado + 0.035\n)\nSELECT id AS busqueda_id FROM b;\n",
     "options": {
-     "queryReplacement": "={{ [ $('Asegurar proyecto').first().json.id, $('Normalizar entrada').first().json.consulta, $('Normalizar entrada').first().json.zona, ($('Google Places').first().json.places || []).length ] }}"
+     "queryReplacement": "={{ [ $('Asegurar proyecto').first().json.id, $('Normalizar entrada').first().json.consulta, $('Normalizar entrada').first().json.zona, ($('Google Places').first().json.places || []).length, $('Normalizar entrada').first().json.sector ] }}"
     }
    },
    "id": "ac74e1fd-dc59-4f66-88ab-ba82920cad25",
@@ -189,9 +189,9 @@
   {
    "parameters": {
     "operation": "executeQuery",
-    "query": "INSERT INTO negocios (place_id, nombre, direccion, municipio, lat, lng, telefono, web, google_maps_url,\n                      rating, num_resenas, horario, tipos, estado_negocio)\nVALUES ($1, $2, $3, $4, $5::float8, $6::float8, $7, $8, $9, $10::numeric, $11::int, $12::jsonb,\n        string_to_array(NULLIF($13, ''), ','), $14)\nON CONFLICT (place_id) DO UPDATE SET\n  nombre = EXCLUDED.nombre, direccion = EXCLUDED.direccion, municipio = EXCLUDED.municipio,\n  lat = EXCLUDED.lat, lng = EXCLUDED.lng, telefono = EXCLUDED.telefono, web = EXCLUDED.web,\n  google_maps_url = EXCLUDED.google_maps_url, rating = EXCLUDED.rating, num_resenas = EXCLUDED.num_resenas,\n  horario = EXCLUDED.horario, tipos = EXCLUDED.tipos, estado_negocio = EXCLUDED.estado_negocio,\n  actualizado_at = now()\nRETURNING *;\n",
+    "query": "WITH n AS (\nINSERT INTO negocios (place_id, nombre, direccion, municipio, lat, lng, telefono, web, google_maps_url,\n                      rating, num_resenas, horario, tipos, estado_negocio)\nVALUES ($1, $2, $3, $4, $5::float8, $6::float8, $7, $8, $9, $10::numeric, $11::int, $12::jsonb,\n        string_to_array(NULLIF($13, ''), ','), $14)\nON CONFLICT (place_id) DO UPDATE SET\n  nombre = EXCLUDED.nombre, direccion = EXCLUDED.direccion, municipio = EXCLUDED.municipio,\n  lat = EXCLUDED.lat, lng = EXCLUDED.lng, telefono = EXCLUDED.telefono, web = EXCLUDED.web,\n  google_maps_url = EXCLUDED.google_maps_url, rating = EXCLUDED.rating, num_resenas = EXCLUDED.num_resenas,\n  horario = EXCLUDED.horario, tipos = EXCLUDED.tipos, estado_negocio = EXCLUDED.estado_negocio,\n  actualizado_at = now()\n  RETURNING *\n), bn AS (\n  INSERT INTO busqueda_negocios (busqueda_id, negocio_id, posicion)\n  SELECT $15::uuid, n.id, $16::int FROM n\n  ON CONFLICT (busqueda_id, negocio_id) DO UPDATE SET posicion = EXCLUDED.posicion\n)\nSELECT * FROM n;\n",
     "options": {
-     "queryReplacement": "={{ [ $json.place_id, $json.nombre, $json.direccion, $json.municipio, $json.lat, $json.lng, $json.telefono, $json.web, $json.google_maps_url, $json.rating, $json.num_resenas, $json.horario, ($json.tipos || []).join(','), $json.estado_negocio ] }}"
+     "queryReplacement": "={{ [ $json.place_id, $json.nombre, $json.direccion, $json.municipio, $json.lat, $json.lng, $json.telefono, $json.web, $json.google_maps_url, $json.rating, $json.num_resenas, $json.horario, ($json.tipos || []).join(','), $json.estado_negocio, $('Registrar búsqueda').first().json.busqueda_id, $itemIndex + 1 ] }}"
     }
    },
    "id": "63a88b29-dbe4-4e4d-ba63-042b85b6c54b",
@@ -284,6 +284,10 @@
       {
        "name": "User-Agent",
        "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+      },
+      {
+       "name": "Accept",
+       "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
       },
       {
        "name": "Accept-Language",
