@@ -109,6 +109,43 @@ services:
       - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolalloworiginlist=*
       - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolallowmethods=POST,OPTIONS
       - traefik.http.middlewares.demos-chat-cors.headers.accesscontrolallowheaders=Content-Type
+      # Agentes (workflow «Agentes»). Widget que se pega en cualquier web: https://DEMOS/widget.js?a=<slug>
+      - traefik.http.routers.agentes-widget.rule=Host(`${DEMOS_DOMAIN}`) && Path(`/widget.js`)
+      - traefik.http.routers.agentes-widget.entrypoints=websecure
+      - traefik.http.routers.agentes-widget.tls.certresolver=le
+      - traefik.http.routers.agentes-widget.service=n8n
+      - traefik.http.routers.agentes-widget.middlewares=agentes-widget-rewrite
+      - traefik.http.middlewares.agentes-widget-rewrite.replacepath.path=/webhook/agente-widget
+      # Chat de los agentes: https://DEMOS/api/agente (desde cualquier web: CORS abierto y límite por visitante)
+      - traefik.http.routers.agentes-chat.rule=Host(`${DEMOS_DOMAIN}`) && Path(`/api/agente`)
+      - traefik.http.routers.agentes-chat.entrypoints=websecure
+      - traefik.http.routers.agentes-chat.tls.certresolver=le
+      - traefik.http.routers.agentes-chat.service=n8n
+      - traefik.http.routers.agentes-chat.middlewares=agentes-chat-limit,demos-chat-cors,agentes-chat-rewrite
+      - traefik.http.middlewares.agentes-chat-rewrite.replacepath.path=/webhook/agente-chat
+      - traefik.http.middlewares.agentes-chat-limit.ratelimit.average=20
+      - traefik.http.middlewares.agentes-chat-limit.ratelimit.period=1m
+      - traefik.http.middlewares.agentes-chat-limit.ratelimit.burst=10
+      # Página de muestra: https://DEMOS/a/<slug> (ordenador) y /a/<slug>/movil
+      # El número largo es el webhookId del nodo «GET agente/:slug/:vista (pública)» (MUESTRA_WEBHOOK_ID en agentes/build.py)
+      - traefik.http.routers.agentes-muestra.rule=Host(`${DEMOS_DOMAIN}`) && PathRegexp(`^/a/[a-z0-9-]+/?(movil)?/?$$`)
+      - traefik.http.routers.agentes-muestra.entrypoints=websecure
+      - traefik.http.routers.agentes-muestra.tls.certresolver=le
+      - traefik.http.routers.agentes-muestra.service=n8n
+      - traefik.http.routers.agentes-muestra.middlewares=agentes-muestra-rewrite
+      - traefik.http.middlewares.agentes-muestra-rewrite.replacepathregex.regex=^/a/([a-z0-9-]+)/?(movil)?/?$$
+      - traefik.http.middlewares.agentes-muestra-rewrite.replacepathregex.replacement=/webhook/a6f1c2d4-7b3e-4c59-9e0a-5d8b1f2c3e47/agente/$${1}/p$${2}
+
+  # Capturas de las webs de los clientes para la página de muestra de los agentes (Chromium sin interfaz).
+  # Solo accesible desde dentro de Docker; no puede abrir direcciones privadas (ni la BD ni n8n).
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=90s
+      - --chromium-deny-private-ips=true
+    mem_limit: 1g
 
   crm:
     image: nginx:alpine

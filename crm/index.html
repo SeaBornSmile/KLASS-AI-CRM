@@ -144,7 +144,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-01b · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-03 · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -320,6 +320,8 @@ async function openLead(id){
    ${notaHtml(l, p)}
    <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Web demo</h3><button class="sm pri" id="wGo">Crear web</button></div>
     <div id="wBox" class="sub">Cargando…</div></div>
+   <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Agente IA</h3><button class="sm pri" id="aGo">Crear agente</button></div>
+    <div id="aBox" class="sub">Cargando…</div></div>
    <div class="sec"><h3>Qué venderle</h3><div><strong>${esc(l.que_vender || '—')}</strong></div><div>${eur(l.valor_setup)} de alta + ${eur(l.valor_mensual)}/mes</div><div class="sub">${esc(l.gancho || '')}</div></div>
    <div class="sec"><h3>Mensaje (${esc(l.canal || 'canal sin definir')})</h3><div class="copybox">${esc(l.mensaje || '—')}</div><div><button class="sm" id="dCopy">Copiar mensaje</button></div></div>
    <div class="sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Guion de llamada</h3><span style="display:flex;gap:6px"><button class="sm pri" id="dGuionGo">Preparar guion</button><button class="sm" id="dGuionCopy" hidden>Copiar guion</button></span></div>
@@ -353,6 +355,8 @@ async function openLead(id){
   $('#dGuionCopy').onclick = () => copy(guionText(l._detalle && l._detalle.guion), 'Guion copiado');
   $('#wGo').onclick = () => makeWeb(l);
   loadWeb(l);
+  $('#aGo').onclick = () => makeAgente(l);
+  loadAgente(l);
   try {
     const d = await api('/lead-detalle?id=' + encodeURIComponent(id)); if (openId !== id) return;
     l._detalle = d;
@@ -485,6 +489,75 @@ function previewWeb(w, nombre){
   m.hidden = false; $('#pvX').focus();
 }
 function closePreview(){ $('#mWeb').hidden = true; $('#pvB').replaceChildren(); }
+/* Agente IA (workflow «Agentes»): widget para cualquier web + página de muestra sobre su web real */
+const ESTADO_AG = {'Demo': '#9a6200', 'Activo': '#1d7a42', 'Pausado': '#777', 'Error': '#c4300a'};
+async function loadAgente(l){
+  try { const a = await api('/agente?lead_id=' + encodeURIComponent(l.id)); if (openId !== l.id) return; l._ag = a && a.id ? a : null; }
+  catch (e) {
+    if (openId !== l.id) return;
+    const sinInstalar = /La API no responde/.test(e.message);
+    $('#aBox').innerHTML = sinInstalar
+      ? '<span class="err">Los agentes aún no están activos en n8n.</span> Importa y activa el workflow «Agencia OS · Agentes» (guía: server/AGENTES.md).'
+      : `<span class="err">${esc(e.message)}</span>`;
+    $('#aGo').disabled = sinInstalar;
+    return;
+  }
+  renderAgente(l);
+}
+function renderAgente(l){
+  const box = $('#aBox'), a = l._ag; if (!box) return;
+  $('#aGo').textContent = a && a.config ? 'Regenerar' : 'Crear agente';
+  if (!a) { box.className = 'sub'; box.innerHTML = '<strong>Crear agente</strong> lee su web actual, prepara un asistente con IA que responde dudas, da citas y capta contactos, y hace una captura de su web para enseñárselo funcionando encima. Tarda 1-2 minutos.'; return; }
+  const muestra = DEMOS + '/a/' + a.slug, cfg = obj(a.config), u = obj(a.uso), cs = arr(a.contactos);
+  const codigo = `<script src="${DEMOS}/widget.js?a=${a.slug}" async><\/script>`;
+  const caduca = a.estado === 'Demo' && a.expira_en ? new Date(a.expira_en) : null;
+  box.className = ''; box.style.display = 'grid'; box.style.gap = '8px';
+  box.innerHTML = `<div class="wst"><span class="pill" style="background:${ESTADO_AG[a.estado] || '#777'}">${esc(a.estado)}</span>
+     <span class="sub">${esc(fdate(a.actualizado_en))}${cfg.servicios ? ' · ' + arr(cfg.servicios).length + ' servicios' + (cfg.servicios_reales ? ' de su web' : ' genéricos') : ''}${a.tiene_captura ? ' · con captura de su web' : ' · sin captura'}</span></div>
+   ${a.error_detalle ? `<div class="err">${a.config ? 'La última regeneración falló (se mantiene la anterior)' : 'No se pudo crear'}: ${esc(a.error_detalle)}</div>` : ''}
+   ${a.config ? `<div><a class="wurl" href="${esc(muestra)}" target="_blank" rel="noopener">${esc(muestra)}</a></div>
+   <div class="sub">${caduca ? (caduca > new Date() ? 'La muestra caduca el ' + esc(caduca.toLocaleDateString('es-ES', {day: 'numeric', month: 'long'})) : '<span class="err">La muestra ha caducado</span>: pulsa Regenerar o Guardar en modo Demo') + ' · ' : ''}${Number(a.visitas) ? `abierta ${esc(a.visitas)} ${Number(a.visitas) === 1 ? 'vez' : 'veces'}, la última el ${esc(fdate(a.ultima_visita))} (cuenta también las tuyas)` : 'nadie ha abierto la muestra todavía'}</div>
+   <div class="sub">Últimos 30 días: <strong>${esc(u.mensajes || 0)}</strong> mensajes (hoy ${esc(u.hoy || 0)} de ${esc(a.limite_dia)}) · citas: <strong>${esc(u.reservas || 0)}</strong> · contactos: <strong>${esc(u.contactos || 0)}</strong></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap">
+     <a class="btn sm" href="${esc(muestra)}" target="_blank" rel="noopener">Probar</a>
+     <button class="sm" id="aUrl">Copiar enlace</button><button class="sm" id="aMsg">Copiar mensaje con el enlace</button><button class="sm" id="aCode">Copiar código para su web</button>
+   </div>
+   ${cs.length ? `<details><summary><strong>Contactos y citas (${cs.length})</strong></summary>${cs.map(c => `<div class="act"><b>${c.tipo === 'reserva' ? 'Cita' : 'Contacto'}</b>${c.demo ? ' · prueba' : ''} · ${esc(fdate(c.creado_en))}<br>${esc(c.nombre || '')} · ${esc(c.telefono || c.email || '')}<br><span class="sub">${esc(c.motivo || '')}${c.origen ? ' · desde ' + esc(c.origen) : ''}</span></div>`).join('')}</details>` : ''}
+   <details><summary><strong>Ajustes</strong> (para cuando sea cliente)</summary><div style="display:grid;gap:8px;margin-top:8px">
+     <div class="g2"><div><label for="aE">Estado</label><select id="aE">${['Demo', 'Activo', 'Pausado'].map(e => `<option${e === a.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></div>
+     <div><label for="aM">Citas</label><select id="aM"><option value="calendario"${a.modo_citas === 'calendario' ? ' selected' : ''}>Da citas en el calendario</option><option value="contacto"${a.modo_citas === 'contacto' ? ' selected' : ''}>Solo capta contactos</option></select></div></div>
+     <div><label for="aC">ID de su Google Calendar <span class="sub">(vacío = calendario de demos)</span></label><input id="aC" value="${esc(a.calendario_id || '')}" placeholder="su-email@gmail.com o …@group.calendar.google.com"></div>
+     <div class="g2"><div><label for="aD">Webs donde funciona <span class="sub">(Activo)</span></label><input id="aD" value="${esc(arr(a.dominios).join(', '))}" placeholder="clinicaejemplo.com"></div>
+     <div><label for="aL">Mensajes al día</label><input id="aL" type="number" min="20" max="2000" value="${esc(a.limite_dia)}"></div></div>
+     <div><button class="pri sm" id="aSave">Guardar ajustes</button> <span class="sub" id="aMsgS"></span></div>
+     <div class="sub">Demo: funciona 30 días y lo marca como demostración. Activo: sin caducidad, citas reales en su calendario (antes, que comparta su calendario con klassai.agencia@gmail.com con permiso para «Hacer cambios en eventos»). Pausado: el asistente desaparece de su web.</div>
+   </div></details>` : ''}`;
+  if (!a.config) return;
+  $('#aUrl').onclick = () => copy(muestra, 'Enlace copiado');
+  $('#aMsg').onclick = () => copy(((l.mensaje || '').trim() + '\n\nLe he preparado un asistente con IA para su web, con su información real. Puede probarlo aquí (pregúntele por un servicio o pida cita): ' + muestra).trim(), 'Mensaje con enlace copiado');
+  $('#aCode').onclick = () => copy(codigo, 'Código copiado: va antes de </body> en su web');
+  $('#aSave').onclick = () => saveAgente(l);
+}
+async function makeAgente(l){
+  const btn = $('#aGo'); btn.disabled = true; btn.textContent = 'Creando… (1-2 min)';
+  $('#aBox').innerHTML = 'Leyendo su web, preparando el agente con Claude y haciendo la captura. Puedes seguir usando el CRM.';
+  try {
+    const r = await api('/agente-crear', {method: 'POST', body: JSON.stringify({id: l.id})});
+    toast(r && r.estado === 'Error' ? 'El agente no se pudo crear: mira el motivo' : r && r.error_detalle ? 'No se pudo regenerar: mira el motivo' : 'Agente listo: pulsa Probar');
+  } catch (e) { toast(e.message); }
+  if (openId === l.id) { btn.disabled = false; await loadAgente(l); }
+}
+async function saveAgente(l){
+  const btn = $('#aSave'); btn.disabled = true;
+  try {
+    const body = {id: l._ag.id, estado: $('#aE').value, modo_citas: $('#aM').value, calendario_id: $('#aC').value.trim(), dominios: $('#aD').value, limite_dia: $('#aL').value};
+    if (body.estado === 'Activo' && body.modo_citas === 'calendario' && !body.calendario_id && !confirm('Está Activo pero sin calendario propio: las citas irían al calendario de demos. ¿Guardar igualmente?')) { btn.disabled = false; return; }
+    const r = await api('/agente-guardar', {method: 'POST', body: JSON.stringify(body)});
+    if (!r || !r.id) throw new Error('No se pudo guardar');
+    toast('Ajustes del agente guardados');
+  } catch (e) { $('#aMsgS').innerHTML = `<span class="err">${esc(e.message)}</span>`; btn.disabled = false; return; }
+  if (openId === l.id) await loadAgente(l);
+}
 function builderData(l){
   const d = l._detalle || {}, au = d.auditoria ? obj(d.auditoria) : null, n = d.negocio ? obj(d.negocio) : {};
   return { negocio: { nombre: l.nombre, sector: l.sector, municipio: l.municipio, direccion: n.direccion || null, telefono: l.telefono, web_actual: l.web, google_maps: l.google_maps_url, valoracion: l.rating, num_resenas: l.num_resenas, horario: arr(n.horario) },

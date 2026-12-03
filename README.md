@@ -15,9 +15,11 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 | `crm/` | Página del CRM (un único HTML, sin dependencias) | **Automático**: el servidor la descarga cada 2 min (ver `server/AUTODEPLOY.md`) |
 | `n8n/` | Workflows: `captacion-negocios.json`, `api-crm.json`, `constructor-web.json` | **Manual**: importar en n8n y asignar credenciales |
 | `n8n/chat-demo.json` | Chat con IA y reservas de las demos (`demos.klass-ai.tech/api/chat`) | **Manual**: ver `server/CHAT-DEMO.md` |
+| `n8n/agentes.json` | Agentes de IA: crear desde el CRM, widget para cualquier web (`demos.klass-ai.tech/widget.js`), chat (`/api/agente`) y página de muestra (`/a/<slug>`) | **Manual**: ver `server/AGENTES.md` |
+| `agentes/` | Widget (`widget.js`), página de muestra (`muestra.js`), código de los nodos y `build.py`, que genera `n8n/agentes.json` | Se incluye dentro del workflow al generarlo |
 | `constructor/` | Plantilla de webs demo (`render.js`), fotos y script que genera `n8n/constructor-web.json` | Se incluye dentro del workflow al generarlo |
 | `server/` | `install.sh`, `docker-compose.yml`, esquema de BD, monitor, guía | Solo para instalar un servidor nuevo |
-| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; 003; pendiente: 004, ver `server/CHAT-DEMO.md`; 005 búsquedas) |
+| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; 003; pendiente: 004, ver `server/CHAT-DEMO.md`; 005 búsquedas; 006 agentes, ver `server/AGENTES.md`) |
 
 ## Servidor actual
 
@@ -26,6 +28,8 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 - `https://app.klass-ai.tech` → CRM (usuario y contraseña) · `/api/*` → webhooks de n8n
 - `https://n8n.klass-ai.tech` → editor de n8n
 - `https://demos.klass-ai.tech/<slug>` → webs demo publicadas (públicas, 30 días, `noindex`)
+- `https://demos.klass-ai.tech/a/<slug>` → muestra del agente sobre la web real del negocio · `/widget.js?a=<slug>` → agente para pegar en cualquier web
+- Gotenberg (solo interno) → capturas de las webs para las muestras
 
 ## Credenciales de n8n (nombres que esperan los workflows)
 
