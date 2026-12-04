@@ -19,6 +19,11 @@ CRED_PG = {'postgres': {'id': '', 'name': 'Agencia DB'}}
 CRED_AUTH = {'httpBasicAuth': {'id': '', 'name': 'CRM (Basic Auth)'}}
 CRED_IA = {'anthropicApi': {'id': '', 'name': 'Anthropic'}}
 CRED_GCAL = {'googleCalendarOAuth2Api': {'id': '', 'name': 'Google Calendar (demos)'}}
+CRED_SMTP = {'smtp': {'id': '', 'name': 'Email Klass AI (SMTP)'}}
+CRED_HOJAS = {'googleSheetsOAuth2Api': {'id': '', 'name': 'Google Sheets (Klass AI)'}}
+REMITENTE = 'Asistente web · Klass AI <klassai.agencia@gmail.com>'
+CABECERA_HOJA = ['Fecha', 'Tipo', 'Nombre', 'Teléfono', 'Email', 'Motivo', 'Cita', 'Nota']
+HOJA = 'https://sheets.googleapis.com/v4/spreadsheets/{{ %s }}/values/'
 VALIDAR_ID = """const b = $input.first().json.body || {};
 if (!/^[0-9a-f-]{36}$/i.test(String(b.id || ''))) throw new Error('id no válido');
 return [{ json: { id: b.id } }];
@@ -99,6 +104,34 @@ def a_base64(nombre, pos, clave):
                 {'operation': 'binaryToPropery', 'binaryPropertyName': 'data', 'destinationKey': clave, 'options': {}},
                 onError='continueRegularOutput', alwaysOutputData=True)
 
+def email(nombre, pos, datos):
+    """Email al negocio. Si falla (credencial, dirección mal escrita), el chat responde igual."""
+    return nodo(nombre, 'n8n-nodes-base.emailSend', 2.1, pos, {
+        'fromEmail': REMITENTE, 'toEmail': '={{ %s.aviso_email }}' % datos,
+        'subject': '={{ %s.email_asunto }}' % datos, 'emailFormat': 'html', 'html': '={{ %s.email_html }}' % datos,
+        'options': {'appendAttribution': False, 'replyTo': "={{ %s.email || 'klassai.agencia@gmail.com' }}" % datos}},
+        CRED_SMTP, onError='continueRegularOutput', alwaysOutputData=True)
+
+def fila_hoja(nombre, pos, datos):
+    """Añade una fila al final de la primera pestaña de su hoja de Google."""
+    return nodo(nombre, 'n8n-nodes-base.httpRequest', 4.2, pos, {
+        'method': 'POST', 'url': '=' + (HOJA % ('encodeURIComponent(%s.hoja_id)' % datos)) + 'A1:append',
+        'authentication': 'predefinedCredentialType', 'nodeCredentialType': 'googleSheetsOAuth2Api',
+        'sendQuery': True, 'queryParameters': {'parameters': [
+            {'name': 'valueInputOption', 'value': 'USER_ENTERED'}, {'name': 'insertDataOption', 'value': 'INSERT_ROWS'}]},
+        'sendBody': True, 'specifyBody': 'json', 'jsonBody': '={{ JSON.stringify({ values: [ %s.fila_hoja ] }) }}' % datos,
+        'options': {'timeout': 15000}}, CRED_HOJAS, onError='continueRegularOutput', alwaysOutputData=True)
+
+RESULTADO_AVISOS = """// Resumen para el CRM: qué ha pasado con el email y con la hoja
+const estado = (nodo, hay) => {
+  if (!hay) return 'sin configurar';
+  if (!$(nodo).isExecuted) return 'no enviado';
+  const j = $(nodo).first().json || {};
+  if (j.error) return 'error: ' + String(typeof j.error === 'string' ? j.error : (j.error.message || JSON.stringify(j.error))).slice(0, 200);
+  return 'ok';
+};
+"""
+
 def responder(nombre, pos, cuerpo, tipo, codigo, cache):
     return nodo(nombre, 'n8n-nodes-base.respondToWebhook', 1.1, pos, {
         'respondWith': 'text', 'responseBody': cuerpo,
@@ -169,7 +202,7 @@ unir('¿Tiene web?', GUARDAR, 1)
 y = 400
 cadena(
     webhook('GET /api/agente', 'GET', 'agente', [0, y]),
-    sql('Agente del lead', [440, y], """SELECT a.id, a.slug, a.estado, a.config, a.web_url, a.calendario_id, a.modo_citas, a.dominios, a.limite_dia,
+    sql('Agente del lead', [440, y], """SELECT a.id, a.slug, a.estado, a.config, a.web_url, a.calendario_id, a.modo_citas, a.dominios, a.limite_dia, a.aviso_email, a.hoja_id,
        a.error_detalle, a.creado_en, a.actualizado_en, a.expira_en, a.visitas, a.ultima_visita,
        (a.captura IS NOT NULL) AS tiene_captura,
        (SELECT json_build_object('hoy', COALESCE(sum(u.mensajes) FILTER (WHERE u.fecha = current_date), 0),
@@ -198,15 +231,65 @@ if (cal && !/^[^\\s@]+@[a-z0-9.-]+\\.[a-z]{2,}$/i.test(cal)) throw new Error('El
 const dominios = String(b.dominios || '').toLowerCase().split(/[\\s,;]+/)
   .map(d => d.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[/?#]/)[0]).filter(d => /^[a-z0-9.-]+\\.[a-z]{2,}$/.test(d)).slice(0, 10);
 const limite = Math.min(2000, Math.max(20, parseInt(b.limite_dia, 10) || 150));
-return [{ json: { id: b.id, estado: b.estado, calendario_id: cal, modo_citas: b.modo_citas, dominios: [...new Set(dominios)].join(','), limite_dia: limite } }];
+const emails = String(b.aviso_email || '').toLowerCase().split(/[\\s,;]+/).filter(Boolean);
+const malos = emails.filter(e => !/^[^\\s@]+@[a-z0-9.-]+\\.[a-z]{2,}$/.test(e));
+if (malos.length) throw new Error('Email no válido: ' + malos.join(', '));
+if (emails.length > 3) throw new Error('Como mucho 3 emails para los avisos');
+// Vale el enlace completo de la hoja o solo su ID
+const hojaTxt = String(b.hoja || '').trim();
+const hoja = (hojaTxt.match(/\\/spreadsheets\\/d\\/([a-zA-Z0-9_-]{20,})/) || [])[1] || (/^[a-zA-Z0-9_-]{20,}$/.test(hojaTxt) ? hojaTxt : '');
+if (hojaTxt && !hoja) throw new Error('No reconozco el enlace de la hoja de Google: copia el enlace completo de la barra del navegador');
+return [{ json: { id: b.id, estado: b.estado, calendario_id: cal, modo_citas: b.modo_citas, dominios: [...new Set(dominios)].join(','), limite_dia: limite,
+  aviso_email: [...new Set(emails)].join(', '), hoja_id: hoja } }];
 """),
     sql('Guardar ajustes', [440, y], """UPDATE agentes SET estado = $2, calendario_id = NULLIF($3, ''), modo_citas = $4,
-  dominios = COALESCE(string_to_array(NULLIF($5, ''), ','), '{}'), limite_dia = $6::int, actualizado_en = now(),
+  dominios = COALESCE(string_to_array(NULLIF($5, ''), ','), '{}'), limite_dia = $6::int,
+  aviso_email = NULLIF($7, ''), hoja_id = NULLIF($8, ''), actualizado_en = now(),
   expira_en = CASE WHEN $2 = 'Demo' THEN now() + interval '30 days' ELSE expira_en END
 WHERE id = $1::uuid AND config IS NOT NULL
-RETURNING id, slug, estado, calendario_id, modo_citas, dominios, limite_dia, expira_en;
-""", '={{ [ $json.id, $json.estado, $json.calendario_id, $json.modo_citas, $json.dominios, $json.limite_dia ] }}', siempre=True),
+RETURNING id, slug, estado, calendario_id, modo_citas, dominios, limite_dia, expira_en, aviso_email, hoja_id;
+""", '={{ [ $json.id, $json.estado, $json.calendario_id, $json.modo_citas, $json.dominios, $json.limite_dia, $json.aviso_email, $json.hoja_id ] }}', siempre=True),
+    si('¿Hay hoja?', [660, y], '={{ !!$json.hoja_id }}'),
 )
+# Al guardar una hoja se escriben los títulos de las columnas en la fila 1: así también se comprueba que está compartida
+cadena('¿Hay hoja?', nodo('Títulos de la hoja', 'n8n-nodes-base.httpRequest', 4.2, [880, y - 100], {
+    'method': 'PUT', 'url': '=' + (HOJA % "encodeURIComponent($('Guardar ajustes').first().json.hoja_id)") + 'A1:H1',
+    'authentication': 'predefinedCredentialType', 'nodeCredentialType': 'googleSheetsOAuth2Api',
+    'sendQuery': True, 'queryParameters': {'parameters': [{'name': 'valueInputOption', 'value': 'RAW'}]},
+    'sendBody': True, 'specifyBody': 'json', 'jsonBody': '={{ JSON.stringify({ values: [ %s ] }) }}' % json.dumps(CABECERA_HOJA, ensure_ascii=False),
+    'options': {'timeout': 15000}}, CRED_HOJAS, onError='continueRegularOutput', alwaysOutputData=True),
+    code('Resultado ajustes', [1100, y], RESULTADO_AVISOS + """const g = $('Guardar ajustes').first().json;
+return [{ json: { ...g, hoja: estado('Títulos de la hoja', !!g.hoja_id) } }];
+"""))
+unir('¿Hay hoja?', 'Resultado ajustes', 1)
+
+# ---------- 3b) POST /api/agente-prueba  {id}  → email y fila de prueba, para comprobar los avisos ----------
+y = 850
+cadena(
+    webhook('POST /api/agente-prueba', 'POST', 'agente-prueba', [0, y]),
+    code('Validar prueba', [220, y], VALIDAR_ID),
+    sql('Avisos del agente', [440, y], """SELECT a.id, a.aviso_email, a.hoja_id, COALESCE(a.config->>'nombre_corto', n.nombre) AS nombre
+FROM agentes a JOIN negocios n ON n.id = a.negocio_id WHERE a.id = $1::uuid;
+""", '={{ [ $json.id ] }}', siempre=True),
+    code('Preparar prueba', [660, y], """const a = $input.first().json;
+if (!a.id) throw new Error('Agente no encontrado');
+if (!a.aviso_email && !a.hoja_id) throw new Error('Pon un email o una hoja en Ajustes y guarda antes de probar');
+const ahora = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+return [{ json: { ...a, email: '',
+  email_asunto: `[PRUEBA] Así os llegarán los avisos del asistente de ${a.nombre}`,
+  email_html: `<div style="font-family:system-ui,Arial,sans-serif;font-size:15px;color:#1b1b1b;max-width:520px"><p>Esto es una <b>prueba</b>.</p><p>Cada vez que alguien reserve una cita o deje sus datos en el asistente de la web de <b>${String(a.nombre).replace(/[<>&]/g, '')}</b>, os llegará un email como este con su nombre, su teléfono y el motivo.</p><p style="font-size:12px;color:#888">Gestionado por Klass AI</p></div>`,
+  fila_hoja: [ahora, 'Prueba', 'Persona de prueba', '600 000 000', '', 'Fila de prueba: ya podéis borrarla', '', 'Prueba'] } }];
+"""),
+    si('¿Email de prueba?', [880, y], '={{ !!$json.aviso_email }}'),
+)
+PP = "$('Preparar prueba').first().json"
+cadena('¿Email de prueba?', email('Email de prueba', [1100, y - 100], PP), si('¿Hoja de prueba?', [1320, y], '={{ !!%s.hoja_id }}' % PP))
+unir('¿Email de prueba?', '¿Hoja de prueba?', 1)
+cadena('¿Hoja de prueba?', fila_hoja('Fila de prueba', [1540, y - 100], PP),
+       code('Resultado prueba', [1760, y], RESULTADO_AVISOS + """const a = $('Preparar prueba').first().json;
+return [{ json: { email: estado('Email de prueba', !!a.aviso_email), hoja: estado('Fila de prueba', !!a.hoja_id) } }];
+"""))
+unir('¿Hoja de prueba?', 'Resultado prueba', 1)
 
 # ---------- 4) Widget público: https://DEMOS/widget.js?a=<slug> ----------
 y = 1000
@@ -237,7 +320,7 @@ cadena(
   INSERT INTO uso_api (servicio, llamadas) SELECT 'anthropic', 1 FROM a
   ON CONFLICT (fecha, servicio) DO UPDATE SET llamadas = uso_api.llamadas + 1
 )
-SELECT a.id AS agente_id, a.negocio_id, a.estado, a.config, a.calendario_id, a.modo_citas, a.dominios, a.limite_dia,
+SELECT a.id AS agente_id, a.negocio_id, a.estado, a.config, a.calendario_id, a.modo_citas, a.dominios, a.limite_dia, a.aviso_email, a.hoja_id,
        n.nombre, n.horario, n.direccion, n.telefono, n.municipio,
        (SELECT y.reserva_online FROM auditorias_web y WHERE y.negocio_id = a.negocio_id ORDER BY y.revisada_at DESC LIMIT 1) AS reserva_online,
        (SELECT mensajes FROM u) AS mensajes_hoy
@@ -286,7 +369,12 @@ SELECT id, creado_en FROM c;
            'chatId': 'PEGA_AQUI_TU_CHAT_ID', 'text': "={{ $('Preparar contacto').first().json.aviso }}",
            'additionalFields': {'appendAttribution': False}},
            {'telegramApi': {'id': '', 'name': 'Telegram (avisos)'}}, disabled=True, onError='continueRegularOutput'),
-       code('Responder', [3080, y], js('chat/responder.js')))
+       si('¿Email al negocio?', [3080, y], "={{ !!$('Preparar contacto').first().json.aviso_email }}"))
+PC = "$('Preparar contacto').first().json"
+cadena('¿Email al negocio?', email('Email al negocio', [3300, y - 120], PC), si('¿Hoja del negocio?', [3520, y], "={{ !!%s.hoja_id }}" % PC))
+unir('¿Email al negocio?', '¿Hoja del negocio?', 1)
+cadena('¿Hoja del negocio?', fila_hoja('Copiar a su hoja', [3740, y - 120], PC), code('Responder', [3960, y], js('chat/responder.js')))
+unir('¿Hoja del negocio?', 'Responder', 1)
 unir('¿Reservar?', 'Responder', 1)
 unir('¿Contacto?', 'Responder', 1)
 

@@ -31,7 +31,7 @@ La última orden descarga **Gotenberg** (el programa que hace las capturas de la
 ### 3. n8n
 
 1. **Import from file** → `n8n/agentes.json` (workflow nuevo «Agencia OS · Agentes»; no hay que borrar nada).
-2. Credenciales (son las que ya tienes): `Agencia DB`, `Anthropic`, `CRM (Basic Auth)` y `Google Calendar (demos)`.
+2. Credenciales: `Agencia DB`, `Anthropic`, `CRM (Basic Auth)`, `Google Calendar (demos)`, `Email Klass AI (SMTP)` y `Google Sheets (Klass AI)` (las dos últimas, ver «Avisos al negocio»).
 3. Nodo **Preparar chat** → en la línea 4 cambia `PEGA_AQUI_EL_ID_DEL_CALENDARIO` por el ID del calendario «Klass AI · Demos» (el mismo que pusiste en «Chat de las demos»).
 4. Guarda y **activa**.
 
@@ -60,6 +60,30 @@ La muestra en modo **Demo** caduca a los 30 días (Regenerar o Guardar ajustes l
    - **Wix:** Ajustes → Código personalizado → Body - end.
    - **Shopify:** Tienda online → Temas → Editar código → `theme.liquid`, antes de `</body>`.
 4. **Privacidad:** el chat avisa de que es una IA y de para qué se usan los datos. Que su política de privacidad mencione el asistente y que los datos se guardan para contactar.
+
+## Avisos al negocio: email y hoja de Google
+
+En **Ajustes** de cada agente:
+- **Avisar al negocio por email:** cada cita o contacto le llega al momento con nombre, teléfono y motivo. Si responde al email, le contesta directamente a la persona (si dejó su email).
+- **Copiar en su hoja de Google:** que cree una hoja **vacía** y la comparta con `klassai.agencia@gmail.com` como **Editor**. Pegas el enlace y guardas: se escriben los títulos (Fecha, Tipo, Nombre, Teléfono…) y cada cita o contacto se añade como una fila nueva.
+- **Enviar aviso de prueba:** manda un email y una fila de prueba para comprobar que todo llega.
+
+Si el email o la hoja fallan, el chat sigue funcionando y la cita o el contacto quedan guardados en el CRM.
+
+### Preparación (una vez): dos credenciales en n8n
+
+**1. Email (SMTP de Gmail)**
+1. En la cuenta `klassai.agencia@gmail.com`: activa la **verificación en 2 pasos** (Cuenta de Google → Seguridad).
+2. Entra en https://myaccount.google.com/apppasswords → crea una contraseña llamada `n8n` → copia los 16 caracteres.
+3. En n8n → **Credentials** → **Add credential** → **SMTP**. Nombre: `Email Klass AI (SMTP)`.
+   - User: `klassai.agencia@gmail.com` · Password: los 16 caracteres (sin espacios)
+   - Host: `smtp.gmail.com` · Port: `465` · SSL/TLS: activado
+
+**2. Google Sheets**
+1. En **Google Cloud** (el mismo proyecto que usaste para Google Calendar) → APIs y servicios → **Biblioteca** → activa **Google Sheets API**.
+2. En n8n → **Add credential** → **Google Sheets OAuth2 API**. Nombre: `Google Sheets (Klass AI)`. Pega el mismo **Client ID** y **Client Secret** que en la credencial de Google Calendar → **Sign in with Google** con `klassai.agencia@gmail.com`.
+
+> Si en Google Cloud la app está en modo **Testing**, Google desconecta las credenciales cada 7 días (también la del calendario). Para evitarlo: Google Cloud → Pantalla de consentimiento de OAuth → **Publicar aplicación** (en producción). Al conectar saldrá un aviso de «app no verificada»: es normal, es tu propia app.
 
 ## Avisos por Telegram (opcional)
 
