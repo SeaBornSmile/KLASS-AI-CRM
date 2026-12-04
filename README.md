@@ -19,7 +19,7 @@ Google Places ──► n8n: captación ──► PostgreSQL ◄── n8n: API 
 | `agentes/` | Widget (`widget.js`), página de muestra (`muestra.js`), código de los nodos y `build.py`, que genera `n8n/agentes.json` | Se incluye dentro del workflow al generarlo |
 | `constructor/` | Plantilla de webs demo (`render.js`), fotos y script que genera `n8n/constructor-web.json` | Se incluye dentro del workflow al generarlo |
 | `server/` | `install.sh`, `docker-compose.yml`, esquema de BD, monitor, guía | Solo para instalar un servidor nuevo |
-| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; 003; pendiente: 004, ver `server/CHAT-DEMO.md`; 005 búsquedas; 006 agentes, ver `server/AGENTES.md`) |
+| `server/migraciones/` | Cambios de BD posteriores a la instalación | Ejecutar a mano en orden (ya aplicadas en el VPS actual: 001, 002; 003; pendiente: 004, ver `server/CHAT-DEMO.md`; 005 búsquedas; 006 agentes y 007 avisos, ver `server/AGENTES.md`) |
 
 ## Servidor actual
 

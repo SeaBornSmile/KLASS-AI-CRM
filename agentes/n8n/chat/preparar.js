@@ -55,5 +55,6 @@ return [{ json: {
   agente_id: d.agente_id, negocio_id: d.negocio_id, estado: d.estado, demo, modo_citas: d.modo_citas,
   calendario_id: d.calendario_id || CALENDARIO_DEMOS, calendario_demos: !d.calendario_id,
   nombre_negocio: nombre, horario, telefono: d.telefono || '', origen: v.origen,
+  aviso_email: d.aviso_email || '', hoja_id: d.hoja_id || '',
   body: { model: MODELO, max_tokens: 700, system: sistema, messages: v.mensajes },
 } }];

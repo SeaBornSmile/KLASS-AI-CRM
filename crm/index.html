@@ -144,7 +144,7 @@ details.obj{border:1px solid var(--line);border-radius:8px;padding:6px 10px}deta
  <div id="nMsg" class="sub"></div>
 </form></div>
 
-<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-03 · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
+<footer style="max-width:1400px;margin:0 auto;padding:0 max(3vw,14px) 24px;font-size:12px;color:var(--mute)">Klass AI · CRM · versión 2026-12-04 · <a href="/api/health" style="color:inherit">estado de la API</a></footer>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -529,14 +529,17 @@ function renderAgente(l){
      <div><label for="aC">ID de su Google Calendar <span class="sub">(vacío = calendario de demos)</span></label><input id="aC" value="${esc(a.calendario_id || '')}" placeholder="su-email@gmail.com o …@group.calendar.google.com"></div>
      <div class="g2"><div><label for="aD">Webs donde funciona <span class="sub">(Activo)</span></label><input id="aD" value="${esc(arr(a.dominios).join(', '))}" placeholder="clinicaejemplo.com"></div>
      <div><label for="aL">Mensajes al día</label><input id="aL" type="number" min="20" max="2000" value="${esc(a.limite_dia)}"></div></div>
-     <div><button class="pri sm" id="aSave">Guardar ajustes</button> <span class="sub" id="aMsgS"></span></div>
-     <div class="sub">Demo: funciona 30 días y lo marca como demostración. Activo: sin caducidad, citas reales en su calendario (antes, que comparta su calendario con klassai.agencia@gmail.com con permiso para «Hacer cambios en eventos»). Pausado: el asistente desaparece de su web.</div>
+     <div><label for="aAv">Avisar al negocio por email <span class="sub">(cada cita o contacto; hasta 3, separados por comas)</span></label><input id="aAv" type="text" inputmode="email" value="${esc(a.aviso_email || '')}" placeholder="recepcion@clinicaejemplo.com"></div>
+     <div><label for="aH">Copiar en su hoja de Google <span class="sub">(enlace; que la comparta con klassai.agencia@gmail.com como editor)</span></label><input id="aH" value="${a.hoja_id ? 'https://docs.google.com/spreadsheets/d/' + esc(a.hoja_id) + '/edit' : ''}" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="pri sm" id="aSave">Guardar ajustes</button><button class="sm" id="aTest"${a.aviso_email || a.hoja_id ? '' : ' disabled title="Pon un email o una hoja y guarda"'}>Enviar aviso de prueba</button> <span class="sub" id="aMsgS"></span></div>
+     <div class="sub">Demo: funciona 30 días y lo marca como demostración. Activo: sin caducidad, citas reales en su calendario (antes, que comparta su calendario con klassai.agencia@gmail.com con permiso para «Hacer cambios en eventos»). Pausado: el asistente desaparece de su web. La hoja de Google debe estar vacía: al guardar se escriben los títulos en la fila 1 y cada cita o contacto se añade debajo.</div>
    </div></details>` : ''}`;
   if (!a.config) return;
   $('#aUrl').onclick = () => copy(muestra, 'Enlace copiado');
   $('#aMsg').onclick = () => copy(((l.mensaje || '').trim() + '\n\nLe he preparado un asistente con IA para su web, con su información real. Puede probarlo aquí (pregúntele por un servicio o pida cita): ' + muestra).trim(), 'Mensaje con enlace copiado');
   $('#aCode').onclick = () => copy(codigo, 'Código copiado: va antes de </body> en su web');
   $('#aSave').onclick = () => saveAgente(l);
+  $('#aTest').onclick = () => testAvisos(l);
 }
 async function makeAgente(l){
   const btn = $('#aGo'); btn.disabled = true; btn.textContent = 'Creando… (1-2 min)';
@@ -550,13 +553,33 @@ async function makeAgente(l){
 async function saveAgente(l){
   const btn = $('#aSave'); btn.disabled = true;
   try {
-    const body = {id: l._ag.id, estado: $('#aE').value, modo_citas: $('#aM').value, calendario_id: $('#aC').value.trim(), dominios: $('#aD').value, limite_dia: $('#aL').value};
+    const body = {id: l._ag.id, estado: $('#aE').value, modo_citas: $('#aM').value, calendario_id: $('#aC').value.trim(), dominios: $('#aD').value, limite_dia: $('#aL').value,
+      aviso_email: $('#aAv').value, hoja: $('#aH').value};
     if (body.estado === 'Activo' && body.modo_citas === 'calendario' && !body.calendario_id && !confirm('Está Activo pero sin calendario propio: las citas irían al calendario de demos. ¿Guardar igualmente?')) { btn.disabled = false; return; }
     const r = await api('/agente-guardar', {method: 'POST', body: JSON.stringify(body)});
     if (!r || !r.id) throw new Error('No se pudo guardar');
-    toast('Ajustes del agente guardados');
+    if (r.hoja && r.hoja !== 'ok' && r.hoja !== 'sin configurar') {
+      toast('Guardado, pero la hoja falla');
+      if (openId === l.id) { await loadAgente(l); avisoAjustes(`<span class="err">La hoja de Google no responde (${esc(r.hoja)}).</span> ¿La ha compartido con klassai.agencia@gmail.com como editor?`); }
+      return;
+    }
+    toast(r.hoja === 'ok' ? 'Guardado: títulos escritos en su hoja' : 'Ajustes del agente guardados');
   } catch (e) { $('#aMsgS').innerHTML = `<span class="err">${esc(e.message)}</span>`; btn.disabled = false; return; }
   if (openId === l.id) await loadAgente(l);
+}
+// Tras recargar la sección, deja los ajustes abiertos con un mensaje
+function avisoAjustes(html){
+  const d = $('#aBox') && $('#aBox').querySelectorAll('details'); if (d && d.length) d[d.length - 1].open = true;
+  if ($('#aMsgS')) $('#aMsgS').innerHTML = html;
+}
+async function testAvisos(l){
+  const btn = $('#aTest'); btn.disabled = true; $('#aMsgS').textContent = 'Enviando…';
+  try {
+    const r = await api('/agente-prueba', {method: 'POST', body: JSON.stringify({id: l._ag.id})});
+    const t = (ok, mal, v) => v === 'ok' ? `✅ ${ok}` : v === 'sin configurar' ? '' : `<span class="err">❌ ${mal}: ${esc(v)}</span>`;
+    $('#aMsgS').innerHTML = [t('Email enviado', 'El email falló', r.email), t('Fila añadida en su hoja', 'La hoja falló', r.hoja)].filter(Boolean).join(' · ') || 'Nada que probar';
+  } catch (e) { $('#aMsgS').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  btn.disabled = false;
 }
 function builderData(l){
   const d = l._detalle || {}, au = d.auditoria ? obj(d.auditoria) : null, n = d.negocio ? obj(d.negocio) : {};
